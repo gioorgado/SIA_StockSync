@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Check import{% endblock %}
+{% block content %}
+{% set problems = rows|length - ready|length %}
+<p><a href="/stock/import">← Back to import</a></p>
+<div class="page-head">
+  <div>
+    <h2>Check the import</h2>
+    <p>{{ file_name }} · {{ 'Goods received: quantities will be added to stock' if mode == 'add' else 'Stock count: quantities will replace what is recorded' }}</p>
+  </div>
+</div>
+
+<div class="tiles compact">
+  <div class="tile"><div class="label">Rows in the file</div><div class="value">{{ rows|length }}</div></div>
+  <div class="tile"><div class="label">Ready to import</div><div class="value">{{ ready|length }}</div>
+    <div class="sub">{% if new_count %}{{ ui.badge(new_count ~ ' new product' ~ ('' if new_count == 1 else 's'), 'info') }}{% elif ready %}{{ ui.badge('Checked', 'good') }}{% else %}{{ ui.badge('Nothing to import') }}{% endif %}</div></div>
+  <div class="tile"><div class="label">Rows with problems</div><div class="value">{{ problems }}</div>
+    <div class="sub">{% if problems %}{{ ui.badge('Will be skipped', 'warning') }}{% else %}{{ ui.badge('None', 'good') }}{% endif %}</div></div>
+  <div class="tile"><div class="label">Total {{ 'received' if mode == 'add' else 'change' }}</div>
+    <div class="value">{{ '%+d'|format(ready|sum(attribute='change')) }}</div><div class="sub">units</div></div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h3>Rows</h3>
+    <span class="hint">{% if new_count %}New products are added to Products and Stock, with the reorder settings shown (or the defaults). {% endif %}{% if problems %}Rows with problems are skipped; fix the file and upload it again to include them.{% endif %}</span>
+  </div>
+  <table>
+    <thead><tr><th>Line</th><th>Item</th><th class="num">Now</th><th class="num">{{ 'Received' if mode == 'add' else 'Counted' }}</th>
+      <th class="num">After import</th><th class="num">Change</th><th>Reorder at / qty</th><th>Supplier</th><th>Check</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.line }}</td>
+        <td>{{ r.name or '—' }}<br><span class="muted">{{ r.sku or '(no SKU)' }}{% if r.new and r.price is not none %} · price {{ r.price|money }}{% endif %}{% if r.poId %} · {{ r.poId }}{% endif %}</span></td>
+        <td class="num">{{ r.current if r.current is not none else '—' }}</td>
+        <td class="num">{{ r.quantity if r.quantity is not none else '—' }}</td>
+        <td class="num">{% if not r.error %}<strong>{{ r.after }}</strong>{% else %}—{% endif %}</td>
+        <td class="num">{% if not r.error %}{{ '%+d'|format(r.change) if r.change else '0' }}{% else %}—{% endif %}</td>
+        <td>{{ r.reorderThreshold if r.reorderThreshold is not none else '·' }} / {{ r.reorderQuantity if r.reorderQuantity is not none else '·' }}</td>
+        <td>{{ r.supplier or '·' }}</td>
+        <td>{% if r.error %}{{ ui.badge('Skipped', 'critical') }}<br><span class="muted">{{ r.error }}</span>
+            {% elif r.new %}{{ ui.badge('New product', 'info') }}{% else %}{{ ui.badge('OK', 'good') }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div class="row-form">
+  {% if ready %}
+  <form method="post" action="/stock/import/apply" style="margin:0">
+    <input type="hidden" name="mode" value="{{ mode }}">
+    <input type="hidden" name="file_name" value="{{ file_name }}">
+    <input type="hidden" name="import_id" value="{{ import_id }}">
+    <input type="hidden" name="rows_json" value="{{ payload }}">
+    <button>Import {{ ready|length }} row{{ '' if ready|length == 1 else 's' }}</button>
+  </form>
+  {% endif %}
+  <a href="/stock/import" role="button" class="outline secondary">Cancel</a>
+</div>
+{% endblock %}

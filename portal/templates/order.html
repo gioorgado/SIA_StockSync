@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ order.poId }}{% endblock %}
+{% block content %}
+{% set o = order %}
+<p><a href="/purchasing">← Purchasing</a></p>
+<div class="page-head">
+  <div><h2>{{ o.poId }} {{ ui.po(o.status) }}</h2>
+    <p>{{ o.quantity }} × {{ o.itemName }} ({{ o.sku }}) from {{ o.supplierName or o.supplierId }}</p></div>
+  <div class="row-form">
+    {% for st in o.allowedChanges %}
+      <form method="post" action="/purchasing/orders/{{ o.poId }}/status">
+        <input type="hidden" name="status" value="{{ st }}">
+        <button class="{{ 'outline secondary' if st == 'CANCELLED' else '' }}">{{ 'Cancel order' if st == 'CANCELLED' else 'Mark ' ~ st|lower }}</button>
+      </form>
+    {% endfor %}
+    {% if o.emails and o.emails[0].status == 'FAILED' %}
+      <form method="post" action="/purchasing/orders/{{ o.poId }}/resend"><button class="outline">Resend email</button></form>
+    {% endif %}
+  </div>
+</div>
+{% if o.status == 'CREATED' %}<div class="flash" style="background:var(--warning-soft);border-color:#f5e2b0">The order email has not gone out yet. The order moves to Sent when it does.</div>{% endif %}
+
+<div class="grid-2">
+  <section class="panel">
+    <h3 style="margin-bottom:.6rem">Details</h3>
+    <table><tbody>
+      <tr><th>Triggered by</th><td>{{ o.triggeredBy }}</td></tr>
+      <tr><th>Created (UTC)</th><td>{{ o.createdAt|when }}</td></tr>
+      <tr><th>Last updated (UTC)</th><td>{{ o.updatedAt|when }}</td></tr>
+    </tbody></table>
+  </section>
+  <section class="panel">
+    <h3 style="margin-bottom:.6rem">Emails</h3>
+    <table>
+      <tbody>
+      {% for e in o.emails %}
+        <tr><td>{{ e.createdAt|when }}<br><span class="muted">{{ e.to }}</span></td><td>{{ ui.email(e.status) }}</td>
+          <td class="muted">{{ e.attempts }} {{ 'try' if e.attempts == 1 else 'tries' }}{% if e.lastError %}<br>{{ e.lastError }}{% endif %}</td></tr>
+      {% else %}<tr><td class="empty">No emails.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% if o.emails %}
+<details class="panel" style="margin-top:1.1rem"><summary>Email text</summary><pre>{{ o.emails[0].subject }}
+
+{{ o.emails[0].body }}</pre></details>
+{% endif %}
+{% endblock %}

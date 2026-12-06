@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Stock{% endblock %}
+{% block sections %}
+<li><a href="#overview">Overview</a></li>
+<li><a href="#problems">Stock problems</a></li>
+<li><a href="#levels">Stock levels</a></li>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>Stock</h2><p>{{ items|length }} items · {{ low_count }} low on stock · {{ problems|selectattr('status', 'equalto', 'OPEN')|list|length }} open problems</p></div>
+  <a href="/stock/import" role="button" class="small">Import stock from a file</a>
+</div>
+
+{% set open_problems = problems|selectattr('status', 'equalto', 'OPEN')|list|length %}
+{% set negative = items|selectattr('negative')|list|length %}
+{% set no_supplier = items|rejectattr('supplierId')|list|length %}
+<div class="tiles compact" id="overview">
+  <div class="tile"><div class="label">Items in stock</div><div class="value">{{ items|length }}</div>
+    <div class="sub">{{ items|sum(attribute='available') }} units on the shelves</div></div>
+  <div class="tile"><div class="label">Low on stock</div><div class="value">{{ low_count }}</div>
+    <div class="sub">{% if low_count %}{{ ui.badge('Reorders sent automatically', 'warning') }}{% else %}{{ ui.badge('All above reorder point', 'good') }}{% endif %}</div></div>
+  <div class="tile"><div class="label">Negative stock</div><div class="value">{{ negative }}</div>
+    <div class="sub">{% if negative %}{{ ui.badge('Count the shelf and adjust', 'critical') }}{% else %}{{ ui.badge('None', 'good') }}{% endif %}</div></div>
+  <div class="tile"><div class="label">Open problems</div><div class="value">{{ open_problems }}</div>
+    <div class="sub">{% if no_supplier %}{{ no_supplier }} item{{ '' if no_supplier == 1 else 's' }} without a supplier{% else %}Every item has a supplier{% endif %}</div></div>
+</div>
+
+{{ ui.failed_calls(failed_calls, 'inventory') }}
+
+<section class="panel" id="problems">
+  <div class="panel-head">
+    <h3>Stock problems</h3>
+    <div class="tabs">
+      <a href="?problems=OPEN" class="{{ 'here' if show_problems == 'OPEN' else '' }}">Open</a>
+      <a href="?problems=ALL" class="{{ 'here' if show_problems != 'OPEN' else '' }}">All</a>
+    </div>
+  </div>
+  {% if problems %}
+  <table>
+    <thead><tr><th>Item</th><th>Problem</th><th>Details</th><th>Since (UTC)</th><th></th></tr></thead>
+    <tbody>
+    {% for p in problems %}
+      <tr>
+        <td><a href="/stock/items/{{ p.sku }}">{{ p.sku }}</a></td>
+        <td>{{ ui.badge({'NEGATIVE_STOCK': 'Negative stock', 'UNKNOWN_SKU': 'Unknown SKU', 'NO_SUPPLIER': 'No supplier'}.get(p.type, p.type),
+                        'critical' if p.type == 'NEGATIVE_STOCK' else 'warning') }}</td>
+        <td>{{ p.details }}</td>
+        <td>{{ p.createdAt|when }}</td>
+        <td>{% if p.status == 'OPEN' %}
+          <form method="post" action="/stock/problems/{{ p.id }}/review"><button class="small outline">Mark reviewed</button></form>
+        {% else %}{{ ui.badge('Reviewed', 'good') }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="empty" style="margin:0">{{ ui.badge('All clear', 'good') }} No stock problems.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="levels">
+  <div class="panel-head"><h3>Stock levels</h3><span class="hint">Low items first · click an item to record a delivery or adjust it</span></div>
+  <table>
+    <thead><tr><th>Item</th><th class="num">Available</th><th style="width:28%">Level <span class="muted" style="font-weight:400">(| = reorder point)</span></th><th class="num">Reorder at</th><th class="num">Reorder qty</th><th>Status</th></tr></thead>
+    <tbody>
+    {% set scale = [items|map(attribute='quantity')|max if items else 1, 1]|max %}
+    {% for i in items|sort(attribute='low', reverse=True) %}
+      <tr>
+        <td><a href="/stock/items/{{ i.sku }}">{{ i.name }}</a><br><span class="muted">{{ i.sku }}</span></td>
+        <td class="num">{{ i.available }}{% if i.negative %}<br><span class="muted">({{ i.quantity }} on record)</span>{% endif %}</td>
+        <td><div class="meter stock {{ 'critical' if i.negative else ('warning' if i.low else '') }}" style="margin:0" role="img"
+                 aria-label="{{ i.available }} available, reorder at {{ i.reorderThreshold }}">
+              <span style="width: {{ [[i.available / scale * 100, 100]|min, 1]|max }}%"></span>
+              <i class="mark" style="left: {{ [i.reorderThreshold / scale * 100, 100]|min }}%" title="Reorder at {{ i.reorderThreshold }}"></i></div></td>
+        <td class="num">{{ i.reorderThreshold }}</td>
+        <td class="num">{{ i.reorderQuantity }}</td>
+        <td>
+          {% if i.negative %}{{ ui.badge('Negative', 'critical') }}
+          {% elif i.low %}{{ ui.badge('Low', 'warning') }}
+          {% else %}{{ ui.badge('OK', 'good') }}{% endif %}
+          {% if not i.supplierId %}{{ ui.badge('No supplier') }}{% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="empty">No items yet. Items appear when the Manager adds products.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% endblock %}

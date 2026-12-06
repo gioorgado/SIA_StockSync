@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block head %}
+<noscript><meta http-equiv="refresh" content="10"></noscript>
+<script>
+  // Refresh every 10 seconds, but never while someone is typing or has a section open.
+  setInterval(function () {
+    var busy = document.querySelector("details[open]") ||
+               (document.activeElement && document.activeElement.matches("input, select, textarea"));
+    if (!busy) location.reload();
+  }, 10000);
+</script>
+{% endblock %}
+{% block title %}Equipment{% endblock %}
+{% block sections %}
+<li><a href="#overview">Overview</a></li>
+<li><a href="#devices">Devices</a></li>
+<li><a href="#alerts">Alerts</a></li>
+<li><a href="#register">Register a device</a></li>
+<li><a href="#emails">Alert emails</a></li>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>Equipment</h2><p>Risk from 0 (healthy) to 100. Marks on each bar: 40 = medium, 70 = high. Refreshes every 10 seconds.</p></div>
+  {% if user.role == 'Manager' %}<a href="/equipment/settings" role="button" class="outline small">Risk settings</a>{% endif %}
+</div>
+
+{% set scored = devices|selectattr('risk')|list %}
+{% set lv = {'HIGH': 0, 'MEDIUM': 0, 'LOW': 0} %}{% for d in scored %}{% set _ = lv.update({d.risk.level: lv[d.risk.level] + 1}) %}{% endfor %}
+{% set out_of_warranty = devices|rejectattr('inWarranty')|list|length %}
+<div class="tiles compact" id="overview">
+  <div class="tile"><div class="label">Devices</div><div class="value">{{ devices|length }}</div>
+    <div class="sub">{{ ui.badge(lv.LOW ~ ' low', 'good') }} {{ ui.badge(lv.MEDIUM ~ ' medium', 'warning') }} {{ ui.badge(lv.HIGH ~ ' high', 'critical') }}</div></div>
+  <div class="tile"><div class="label">Needing action</div><div class="value">{{ lv.HIGH + lv.MEDIUM }}</div>
+    <div class="sub">{{ lv.HIGH }} high risk · {{ lv.MEDIUM }} to inspect</div></div>
+  <div class="tile"><div class="label">Active alerts</div><div class="value">{{ active_alerts|length }}</div>
+    <div class="sub">{% set unacked = active_alerts|selectattr('status', 'in', ['OPEN', 'NOTIFIED'])|list|length %}
+      {% if unacked %}{{ ui.badge(unacked ~ ' to acknowledge', 'critical') }}{% else %}{{ ui.badge('All acknowledged', 'good') }}{% endif %}</div></div>
+  <div class="tile"><div class="label">Out of warranty</div><div class="value">{{ out_of_warranty }}</div>
+    <div class="sub">{{ 'Repairs are paid by the store' if out_of_warranty else 'All devices covered' }}</div></div>
+</div>
+
+{{ ui.failed_emails(failed_emails, 'equipment') }}
+
+<div class="devices" style="margin-bottom:1.1rem" id="devices">
+  {% for d in devices %}
+    {% set r = d.risk %}
+    <article class="device {{ ui.tone_of(r.level if r else '') }}">
+      <div style="display:flex; justify-content:space-between; gap:.5rem; align-items:flex-start">
+        <div><a class="name" href="/equipment/devices/{{ d.id }}">{{ d.name }}</a><br><span class="muted">{{ d.id }} · {{ d.location }}</span></div>
+        {{ ui.level(r.level if r else '') }}
+      </div>
+      {% if r %}
+        <div style="display:flex; align-items:baseline; gap:.4rem; margin-top:.5rem"><span class="score">{{ r.score }}</span><span class="muted">/ 100</span></div>
+        {{ ui.meter(r.score, r.level) }}
+        {% if r.level == 'MEDIUM' %}<div><strong>Inspection recommended</strong></div>{% endif %}
+        {% if r.factors.top %}<div class="muted">Top factor: {{ r.factors.top[0].label }} = {{ r.factors.top[0].value }}</div>{% endif %}
+        <div class="muted">Last reading {{ r.recordedAt|when }} UTC</div>
+      {% else %}
+        <p class="muted" style="margin:.6rem 0 0">No readings yet.</p>
+      {% endif %}
+      {% if d.activeAlert %}
+        <footer>
+          <span>Alert {{ ui.alert(d.activeAlert.status) }}</span>
+          {% if d.activeAlert.status in ['OPEN', 'NOTIFIED'] %}
+          <form method="post" action="/equipment/alerts/{{ d.activeAlert.id }}/acknowledge" style="margin:0"><button class="small">Acknowledge</button></form>
+          {% else %}<a href="/equipment/devices/{{ d.id }}" class="muted">Record maintenance →</a>{% endif %}
+        </footer>
+      {% endif %}
+    </article>
+  {% else %}
+    <p class="empty">No devices registered.</p>
+  {% endfor %}
+</div>
+
+<section class="panel" id="alerts">
+  <div class="panel-head"><h3>Alerts</h3><span class="hint">{{ active_alerts|length }} active · latest 20 shown</span></div>
+  <table>
+    <thead><tr><th>#</th><th>Device</th><th class="num">Score</th><th>Status</th><th>Opened (UTC)</th><th>Acknowledged by</th><th></th></tr></thead>
+    <tbody>
+    {% for a in alerts %}
+      <tr>
+        <td>{{ a.id }}</td>
+        <td><a href="/equipment/devices/{{ a.deviceId }}">{{ a.deviceName or a.deviceId }}</a></td>
+        <td class="num">{{ a.score }}</td>
+        <td>{{ ui.alert(a.status) }}</td>
+        <td>{{ a.createdAt|when }}</td>
+        <td>{{ a.acknowledgedBy or '' }}</td>
+        <td>{% if a.status in ['OPEN', 'NOTIFIED'] %}
+          <form method="post" action="/equipment/alerts/{{ a.id }}/acknowledge"><button class="small outline">Acknowledge</button></form>
+        {% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">No alerts.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<details class="panel" id="register">
+  <summary>Register a device</summary>
+  <form method="post" action="/equipment/register">
+    <div class="grid">
+      <label>Device ID <input name="id" placeholder="EQ-POS-03" required></label>
+      <label>Name <input name="name" placeholder="Front counter terminal" required></label>
+      <label>Type <select name="type" required>{% for t in types %}<option value="{{ t }}">{{ t|device_type }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="grid">
+      <label>Serial number <input name="serial_no" required></label>
+      <label>Location <input name="location" placeholder="Counter 1" required></label>
+      <label>Expected life (months) <input name="expected_life_months" type="number" min="1" value="60" required></label>
+    </div>
+    <div class="grid">
+      <label>Install date <input name="install_date" type="date" required></label>
+      <label>Warranty end <input name="warranty_end" type="date"></label>
+      <div></div>
+    </div>
+    <button>Register device</button>
+  </form>
+</details>
+
+<details class="panel" id="emails">
+  <summary>Alert emails (latest 20)</summary>
+  <table>
+    <thead><tr><th>Created (UTC)</th><th>To</th><th>Subject</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for e in emails %}
+      <tr><td>{{ e.createdAt|when }}</td><td>{{ e.to }}</td>
+        <td><details><summary>{{ e.subject }}</summary><pre>{{ e.body }}</pre></details></td>
+        <td>{{ ui.email(e.status) }}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="empty">No emails yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endblock %}

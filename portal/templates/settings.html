@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Risk settings{% endblock %}
+{% block content %}
+<p><a href="/equipment">← Equipment</a></p>
+<div class="page-head"><div><h2>Risk settings</h2><p>How equipment readings turn into a risk score.</p></div></div>
+<form method="post" action="/equipment/settings">
+  <section class="panel">
+    <div class="panel-head"><h3>Category weights</h3><span class="hint">Must add up to 1.0</span></div>
+    <div class="grid">
+      {% for c, w in s.weights.items() %}
+        <label>{{ c }} <input name="weight__{{ c }}" type="number" step="0.01" min="0" max="1" value="{{ w }}" required></label>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h3>Thresholds</h3><span class="hint">At or below healthy = 0 points; at or above critical = 100</span></div>
+    <table>
+      <thead><tr><th>Category</th><th>Metric</th><th>Healthy ≤</th><th>Critical ≥</th></tr></thead>
+      <tbody>
+      {% for t in s.thresholds %}
+        <tr>
+          <td>{{ t.category }}</td><td>{{ t.label }}<br><span class="muted">{{ t.metric }}</span></td>
+          <td><input name="healthy__{{ t.metric }}" type="number" step="any" value="{{ t.healthy }}" required style="margin:0"></td>
+          <td><input name="critical__{{ t.metric }}" type="number" step="any" value="{{ t.critical }}" required style="margin:0"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <button style="margin-top:1rem">Save settings</button>
+  </section>
+</form>
+<details class="panel">
+  <summary>Change history ({{ s.history|length }})</summary>
+  <table>
+    <thead><tr><th>When (UTC)</th><th>Setting</th><th>Old</th><th>New</th><th>By</th></tr></thead>
+    <tbody>
+    {% for h in s.history %}
+      <tr><td>{{ h.changedAt|when }}</td><td>{{ h.what }}</td><td>{{ h.oldValue }}</td><td>{{ h.newValue }}</td><td>{{ h.changedBy }}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No changes yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endblock %}

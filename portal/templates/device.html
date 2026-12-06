@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ d.name }}{% endblock %}
+{% block content %}
+{% set r = d.risk %}
+<p><a href="{{ '/' if user.role == 'Technician' else '/equipment' }}">← Equipment</a></p>
+<div class="page-head">
+  <div>
+    <h2>{{ d.name }} <span class="muted" style="font-size:1rem">{{ d.id }}</span></h2>
+    <p>{{ d.type|device_type }} · {{ d.location }}</p>
+  </div>
+  {% if r %}
+  <div style="min-width:220px">
+    <div style="display:flex; align-items:baseline; gap:.5rem; justify-content:flex-end">
+      {{ ui.level(r.level) }} <span style="font-size:2rem; font-weight:600">{{ r.score }}</span><span class="muted">/ 100</span>
+    </div>
+    {{ ui.meter(r.score, r.level) }}
+  </div>
+  {% endif %}
+</div>
+{% if r and r.level == 'MEDIUM' %}<div class="flash" style="background:var(--warning-soft);border-color:#f5e2b0"><strong>Inspection recommended.</strong> {{ r.factors.top[0].action if r.factors.top }}</div>{% endif %}
+{% if r and r.level == 'HIGH' %}<div class="flash error"><strong>High risk.</strong> {{ r.factors.top[0].action if r.factors.top }}</div>{% endif %}
+
+<section class="panel">
+  <div class="panel-head"><h3>Risk score, last {{ d.scores|length }} readings</h3><span class="hint">Hover a dot for its time and score</span></div>
+  {% if chart %}
+  <svg class="chart" viewBox="0 0 1000 200" width="100%" role="img" aria-label="Risk score trend for {{ d.name }}">
+    {% for v, yv in [(0, chart.y0), (40, chart.y40), (70, chart.y70), (100, chart.y100)] %}
+      <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ yv }}" y2="{{ yv }}" stroke="{{ '#c2c2c2' if v == 0 else '#e7e7e7' }}" stroke-width="1"
+            {% if v in [40, 70] %}stroke-dasharray="4 4"{% endif %}/>
+      <text x="{{ chart.left - 8 }}" y="{{ yv + 4 }}" text-anchor="end">{{ v }}</text>
+    {% endfor %}
+    <text x="{{ chart.right + 10 }}" y="{{ chart.y40 + 4 }}">Medium (40)</text>
+    <text x="{{ chart.right + 10 }}" y="{{ chart.y70 + 4 }}">High (70)</text>
+    <polyline points="{{ chart.line }}" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    {% for p in chart.points %}
+      <g>
+        <title>{{ p.when|when }} UTC: {{ p.score }} ({{ p.level|lower }} risk)</title>
+        <circle cx="{{ p.x }}" cy="{{ p.y }}" r="11" fill="transparent"/>
+        <circle class="dot" cx="{{ p.x }}" cy="{{ p.y }}" r="4.5" stroke="#ffffff" stroke-width="2"
+                fill="{{ {'LOW': '#0aac23', 'MEDIUM': '#fbb315', 'HIGH': '#dc3c3d'}[p.level] }}"/>
+      </g>
+    {% endfor %}
+    <text x="{{ chart.left }}" y="194">{{ chart.first|when }}</text>
+    <text x="{{ chart.right }}" y="194" text-anchor="end">{{ chart.last|when }} UTC</text>
+  </svg>
+  <details><summary class="muted">Show as a table</summary>
+    <table>
+      <thead><tr><th>Reading time (UTC)</th><th class="num">Score</th><th>Level</th><th>Top factor</th></tr></thead>
+      <tbody>
+      {% for s in d.scores %}
+        <tr><td>{{ s.recordedAt|when }}</td><td class="num">{{ s.score }}</td><td>{{ ui.level(s.level) }}</td>
+          <td>{{ s.factors.top[0].label if s.factors.top else '' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% else %}
+    <p class="empty" style="margin:0">The chart appears after two readings{{ ' (history restarted after maintenance)' if d.baselineAt }}.</p>
+  {% endif %}
+</section>
+
+<div class="grid-2">
+  {% if r %}
+  <section class="panel">
+    <h3 style="margin-bottom:.6rem">What is driving the score</h3>
+    <table>
+      <thead><tr><th>Factor</th><th class="num">Value</th><th style="width:30%">Sub-score</th><th>Suggested action</th></tr></thead>
+      <tbody>
+      {% for f in r.factors.top %}
+        {% set lv = 'HIGH' if f.subScore >= 70 else ('MEDIUM' if f.subScore >= 40 else 'LOW') %}
+        <tr><td>{{ f.label }}</td><td class="num">{{ f.value }}</td>
+          <td><div class="meter {{ ui.tone_of(lv) }}" style="margin:0"><span style="width: {{ [f.subScore, 2]|max }}%"></span></div><span class="muted">{{ f.subScore }}</span></td>
+          <td>{{ f.action }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">Everything is within healthy limits.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <p class="muted" style="margin:.7rem 0 0">
+      Categories: {% for c, v in r.factors.categoryScores.items() %}{{ c }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}.
+      Base {{ r.factors.base }}, trend +{{ r.factors.trend }}{% if r.factors.risingCategories %} ({{ r.factors.risingCategories|join(', ') }} rising){% endif %}.
+      {% if r.factors.criticalFloor %}A metric is at its critical level, so the score is at least 70.{% endif %}
+    </p>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h3 style="margin-bottom:.6rem">Record maintenance</h3>
+    <form method="post" action="/equipment/devices/{{ d.id }}/maintenance">
+      <label>What was done <input name="action" placeholder="Cleaned fans, replaced print head…" required></label>
+      <button>Record maintenance</button>
+    </form>
+    <p class="muted" style="margin:0">This resolves the active alert and starts the risk history fresh.</p>
+    <table style="margin-top:1rem"><tbody>
+      <tr><th>Serial</th><td>{{ d.serialNo }}</td></tr>
+      <tr><th>Installed</th><td>{{ d.installDate }} · {{ d.agePct }}% of its {{ d.expectedLifeMonths }}-month life</td></tr>
+      <tr><th>Warranty</th><td>{{ d.warrantyEnd or '—' }} {% if d.inWarranty %}{{ ui.badge('In warranty', 'good') }}{% else %}{{ ui.badge('Out of warranty', 'warning') }}{% endif %}</td></tr>
+    </tbody></table>
+  </section>
+</div>
+
+<div class="grid-2" style="margin-top:1.1rem">
+  <section class="panel">
+    <h3 style="margin-bottom:.6rem">Alerts</h3>
+    <table>
+      <tbody>
+      {% for a in d.alerts %}
+        <tr><td>#{{ a.id }} · {{ a.createdAt|when }}</td><td class="num">{{ a.score }}</td><td>{{ ui.alert(a.status) }}</td>
+          <td>{% if a.status in ['OPEN', 'NOTIFIED'] %}
+            <form method="post" action="/equipment/alerts/{{ a.id }}/acknowledge"><button class="small outline">Acknowledge</button></form>
+          {% elif a.acknowledgedBy %}<span class="muted">by {{ a.acknowledgedBy }}</span>{% endif %}</td></tr>
+      {% else %}<tr><td class="empty">No alerts.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h3 style="margin-bottom:.6rem">Maintenance history</h3>
+    <table>
+      <tbody>
+      {% for m in d.maintenance %}
+        <tr><td>{{ m.performedAt|when }}</td><td>{{ m.action }}</td><td class="muted">{{ m.technician }}</td></tr>
+      {% else %}<tr><td class="empty">No maintenance recorded.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

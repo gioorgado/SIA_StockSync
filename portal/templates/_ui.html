@@ -1,0 +1,63 @@
+{# Small building blocks shared by the pages. Every status shows a word, not just a colour. #}
+
+{% macro badge(text, tone='') -%}
+<span class="badge {{ tone }}">{{ text }}</span>
+{%- endmacro %}
+
+{% macro level(lv) -%}
+{{ badge({'LOW': 'Low risk', 'MEDIUM': 'Medium risk', 'HIGH': 'High risk'}.get(lv, 'No data'),
+         {'LOW': 'good', 'MEDIUM': 'warning', 'HIGH': 'critical'}.get(lv, '')) }}
+{%- endmacro %}
+
+{% macro tone_of(lv) -%}{{ {'LOW': 'good', 'MEDIUM': 'warning', 'HIGH': 'critical'}.get(lv, '') }}{%- endmacro %}
+
+{% macro meter(score, lv) -%}
+<div class="meter risk {{ tone_of(lv) }}" role="img" aria-label="Risk score {{ score }} out of 100"><span style="width: {{ [score, 2]|max }}%"></span></div>
+{%- endmacro %}
+
+{% macro po(status) -%}
+{{ badge(status|capitalize, {'CREATED': 'warning', 'SENT': 'info', 'CONFIRMED': 'info', 'RECEIVED': 'good'}.get(status, '')) }}
+{%- endmacro %}
+
+{% macro email(status) -%}
+{{ badge(status|capitalize, {'SENT': 'good', 'FAILED': 'critical', 'QUEUED': 'warning'}.get(status, '')) }}
+{%- endmacro %}
+
+{% macro alert(status) -%}
+{{ badge(status|capitalize, {'OPEN': 'critical', 'NOTIFIED': 'critical', 'ACKNOWLEDGED': 'warning', 'RESOLVED': 'good'}.get(status, '')) }}
+{%- endmacro %}
+
+{% macro failed_calls(rows, service) -%}
+{% if rows %}
+<section class="panel" style="border-color:#f5c9c9">
+  <div class="panel-head"><h3>Needs attention: failed calls</h3><span class="hint">Fix the cause, then retry</span></div>
+  <table>
+    <thead><tr><th>Call</th><th>Created (UTC)</th><th>Tries</th><th>Error</th><th></th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+      <tr><td>{{ c.method }} {{ c.url.split('/api/')[-1] }}<br><span class="muted">{{ c.idempotencyKey }}</span></td>
+        <td>{{ c.createdAt|when }}</td><td>{{ c.attempts }}</td><td class="muted">{{ c.lastError }}</td>
+        <td><form method="post" action="/retry/{{ service }}/calls/{{ c.id }}"><button class="small outline">Retry</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{%- endmacro %}
+
+{% macro failed_emails(rows, service) -%}
+{% if rows %}
+<section class="panel" style="border-color:#f5c9c9">
+  <div class="panel-head"><h3>Needs attention: emails that could not be sent</h3><span class="hint">Fix the address or mail settings, then resend</span></div>
+  <table>
+    <thead><tr><th>To</th><th>Subject</th><th>Error</th><th></th></tr></thead>
+    <tbody>
+    {% for e in rows %}
+      <tr><td>{{ e.to }}</td><td>{{ e.subject }}</td><td class="muted">{{ e.lastError }}</td>
+        <td><form method="post" action="/retry/{{ service }}/emails/{{ e.id }}"><button class="small outline">Resend</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{%- endmacro %}

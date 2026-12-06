@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ 'Checkout' if user.role == 'Cashier' else 'Sales' }}{% endblock %}
+{% block sections %}
+<li><a href="#today">Today</a></li>
+<li><a href="#checkout">Checkout</a></li>
+<li><a href="#products">Products</a></li>
+<li><a href="#recent">Recent sales</a></li>
+{% if user.role == 'Manager' %}<li><a href="#catalog">Products and prices</a></li>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ 'Checkout' if user.role == 'Cashier' else 'Sales' }}</h2><p>Scan or type a SKU, then complete the sale.</p></div>
+</div>
+
+{% set mine = user.role == 'Cashier' %}{% set week = summary.days|sum(attribute='total') %}
+<div class="tiles compact" id="today">
+  <div class="tile"><div class="label">{{ 'My sales today' if mine else 'Sales today' }}</div><div class="value">{{ summary.today.count }}</div>
+    <div class="sub">{{ summary.today['items'] }} item{{ '' if summary.today['items'] == 1 else 's' }} sold</div></div>
+  <div class="tile"><div class="label">Taken today</div><div class="value">{{ summary.today.total|money }}</div>
+    <div class="sub">{{ (summary.today.total / summary.today.count)|money if summary.today.count else '0.00' }} average sale</div></div>
+  <div class="tile"><div class="label">Last 7 days</div><div class="value">{{ week|money }}</div>
+    <div class="sub">{{ summary.days|sum(attribute='count') }} sales</div></div>
+  <div class="tile"><div class="label">Stock updates</div>
+    <div class="value">{% if summary.waiting %}{{ summary.waiting }}{% else %}✓{% endif %}</div>
+    <div class="sub">{% if summary.waiting %}{{ ui.badge('Waiting for Inventory', 'warning') }}{% else %}{{ ui.badge('All synced', 'good') }}{% endif %}</div></div>
+</div>
+
+<div class="grid-2">
+  <section class="panel" id="checkout">
+    <div class="panel-head"><h3>Cart</h3>
+      {% if lines %}<form method="post" action="/sales/cart/clear"><button class="small outline secondary">Clear cart</button></form>{% endif %}
+    </div>
+    <form method="post" action="/sales/cart/add" class="row-form" style="margin-bottom:1rem">
+      <input name="sku" placeholder="Type or scan a SKU, then press Enter" autofocus autocomplete="off" style="flex:1; min-width: 12rem">
+      <input name="quantity" type="number" min="1" value="1" style="width:5rem" aria-label="Quantity">
+      <button type="submit">Add</button>
+    </form>
+    {% if lines %}
+    <table>
+      <thead><tr><th>Item</th><th class="num">Price</th><th>Qty</th><th class="num">Total</th><th></th></tr></thead>
+      <tbody>
+      {% for l in lines %}
+        <tr>
+          <td>{{ l.name }}<br><span class="muted">{{ l.sku }}</span></td>
+          <td class="num">{{ l.price|money }}</td>
+          <td>
+            <form method="post" action="/sales/cart/set" class="row-form">
+              <input type="hidden" name="sku" value="{{ l.sku }}">
+              <input name="quantity" type="number" min="0" value="{{ l.quantity }}" style="width:4.2rem" aria-label="Quantity">
+              <button class="small outline">Set</button>
+            </form>
+          </td>
+          <td class="num">{{ l.lineTotal|money }}</td>
+          <td>
+            <form method="post" action="/sales/cart/set">
+              <input type="hidden" name="sku" value="{{ l.sku }}"><input type="hidden" name="quantity" value="0">
+              <button class="small outline secondary" title="Remove {{ l.name }}">Remove</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem; gap:1rem">
+      <div><span class="muted">Total</span><div style="font-size:2rem; font-weight:600">{{ total|money }}</div></div>
+      <form method="post" action="/sales/checkout" style="margin:0"><button type="submit" style="padding:.7rem 1.6rem">Complete sale</button></form>
+    </div>
+    {% else %}
+      <p class="empty">The cart is empty. Scan a SKU or pick a product.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" id="products">
+    <div class="panel-head"><h3>Products</h3><span class="hint">{{ products|length }} for sale{% if summary.topSellers %} · ★ = today's best sellers{% endif %}</span></div>
+    {% set best = summary.topSellers[:3]|map(attribute='sku')|list %}
+    <div style="max-height: 420px; overflow-y: auto">
+    <table>
+      <tbody>
+      {% for p in products %}
+        <tr>
+          <td>{{ p.name }}{% if p.sku in best %} <span title="Best seller today" style="color:var(--warning)">★</span>{% endif %}<br><span class="muted">{{ p.sku }}</span></td>
+          <td class="num">{{ p.price|money }}</td>
+          <td><form method="post" action="/sales/cart/add"><input type="hidden" name="sku" value="{{ p.sku }}"><button class="small outline">Add</button></form></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:1.1rem" id="recent">
+  <div class="panel-head">
+    <h3>{{ 'My recent sales' if user.role == 'Cashier' else 'Recent sales' }}</h3>
+    <div class="tabs">
+      <a href="?" class="{{ '' if waiting else 'here' }}">All</a>
+      <a href="?waiting=true" class="{{ 'here' if waiting else '' }}">Waiting for Inventory</a>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Sale</th><th>Time (UTC)</th>{% if user.role != 'Cashier' %}<th>Cashier</th>{% endif %}<th class="num">Items</th><th class="num">Total</th><th>Stock updated</th></tr></thead>
+    <tbody>
+    {% for s in sales %}
+      <tr>
+        <td><a href="/sales/receipt/{{ s.id }}">{{ s.saleId }}</a></td>
+        <td>{{ s.completedAt|when }}</td>
+        {% if user.role != 'Cashier' %}<td>{{ s.cashier }}</td>{% endif %}
+        <td class="num">{{ s["items"]|sum(attribute='quantity') }}</td>
+        <td class="num">{{ s.total|money }}</td>
+        <td>{% if s.synced %}{{ ui.badge('Synced', 'good') }}{% else %}{{ ui.badge('Waiting', 'warning') }}{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="empty">No sales yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if user.role == 'Manager' %}
+{{ ui.failed_calls(failed_calls, 'pos') }}
+<details class="panel" id="catalog">
+  <summary>Products and prices ({{ all_products|length }})</summary>
+  <form method="post" action="/sales/products" class="row-form" style="margin-bottom:1rem">
+    <input name="sku" placeholder="New SKU, e.g. SKU-5001" required>
+    <input name="name" placeholder="Name" required>
+    <input name="price" type="number" step="0.01" min="0" placeholder="Price" required style="width:7rem">
+    <button>Add product</button>
+  </form>
+  <p class="muted">New products appear in Inventory automatically, with quantity 0 and the default reorder settings.</p>
+  <table>
+    <thead><tr><th>SKU</th><th>Name, price, for sale</th></tr></thead>
+    <tbody>
+    {% for p in all_products %}
+      <tr>
+        <td>{{ p.sku }}</td>
+        <td>
+          <form method="post" action="/sales/products/{{ p.sku }}" class="row-form">
+            <input name="name" value="{{ p.name }}" required style="flex:1; min-width:10rem">
+            <input name="price" type="number" step="0.01" min="0" value="{{ '%.2f'|format(p.price) }}" style="width:7rem">
+            <label style="margin:0"><input type="checkbox" name="active" value="1" {{ 'checked' if p.active }}> For sale</label>
+            <button class="small outline">Save</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+{% endblock %}

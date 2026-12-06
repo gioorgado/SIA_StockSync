@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Purchasing{% endblock %}
+{% block sections %}
+<li><a href="#orders">Purchase orders</a></li>
+<li><a href="#suppliers">Suppliers</a></li>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>Purchasing</h2><p>Orders are created automatically when stock runs low, one open order per item.</p></div>
+</div>
+
+{{ ui.failed_emails(failed_emails, 'supplier') }}
+
+<section class="panel" id="orders">
+  <div class="panel-head">
+    <h3>Purchase orders</h3>
+    <div class="tabs">
+      <a href="/purchasing" class="{{ '' if status else 'here' }}">All</a>
+      {% for st in statuses %}<a href="?status={{ st }}" class="{{ 'here' if st == status else '' }}">{{ st|capitalize }}</a>{% endfor %}
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Order</th><th>Item</th><th class="num">Qty</th><th>Supplier</th><th>Status</th><th>Created (UTC)</th><th>Triggered by</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td><a href="/purchasing/orders/{{ o.poId }}">{{ o.poId }}</a></td>
+        <td>{{ o.itemName }}<br><span class="muted">{{ o.sku }}</span></td>
+        <td class="num">{{ o.quantity }}</td>
+        <td>{{ o.supplierName or o.supplierId }}</td>
+        <td>{{ ui.po(o.status) }}</td>
+        <td>{{ o.createdAt|when }}</td>
+        <td>{{ o.triggeredBy }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">No purchase orders{{ ' with this status' if status }}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel" id="suppliers">
+  <div class="panel-head"><h3>Suppliers</h3></div>
+  <table>
+    <thead><tr><th>#</th><th>Name, order email, lead time (days), active</th></tr></thead>
+    <tbody>
+    {% for sp in suppliers %}
+      <tr>
+        <td>{{ sp.id }}</td>
+        <td>
+          <form method="post" action="/purchasing/suppliers/{{ sp.id }}" class="row-form">
+            <input name="name" value="{{ sp.name }}" required style="flex:1; min-width:10rem">
+            <input name="email" type="email" value="{{ sp.email }}" required style="flex:1; min-width:12rem">
+            <input name="lead_time" type="number" min="0" value="{{ sp.leadTimeDays }}" style="width:5rem" aria-label="Lead time in days">
+            <label style="margin:0"><input type="checkbox" name="active" value="1" {{ 'checked' if sp.active }}> Active</label>
+            <button class="small outline">Save</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    <tr>
+      <td class="muted">New</td>
+      <td>
+        <form method="post" action="/purchasing/suppliers" class="row-form">
+          <input name="name" placeholder="Supplier name" required style="flex:1; min-width:10rem">
+          <input name="email" type="email" placeholder="Order email" required style="flex:1; min-width:12rem">
+          <input name="lead_time" type="number" min="0" value="3" style="width:5rem" aria-label="Lead time in days">
+          <button class="small">Add supplier</button>
+        </form>
+      </td>
+    </tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}

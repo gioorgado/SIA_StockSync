@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Import stock{% endblock %}
+{% block content %}
+<p><a href="{{ home }}">← Stock</a></p>
+<div class="page-head">
+  <div><h2>Import stock from an Excel or CSV file</h2><p>Upload a file, check every row, then confirm. Nothing changes until you confirm.</p></div>
+</div>
+<section class="panel">
+  <div class="grid-2" style="grid-template-columns: minmax(0, 3fr) minmax(0, 2fr)">
+    <form method="post" action="/stock/import/preview" enctype="multipart/form-data">
+      <label>File (.xlsx or .csv, up to 2 MB)
+        <input type="file" name="file" accept=".csv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+      </label>
+      <fieldset>
+        <legend>What do the quantities mean?</legend>
+        <label><input type="radio" name="mode" value="add" checked> <strong>Goods received</strong>: add them to stock (like recording a delivery)</label>
+        <label><input type="radio" name="mode" value="set"> <strong>Stock count</strong>: they are what is on the shelf now; replace the recorded quantity</label>
+      </fieldset>
+      <button>Check the file</button>
+      <p class="muted" style="margin:.4rem 0 0">Nothing changes yet: you'll see every row and confirm first.</p>
+    </form>
+    <div>
+      <p style="margin-bottom:.5rem"><strong>How the file should look</strong></p>
+      <table>
+        <thead><tr><th>SKU</th><th>Name</th>{% if user.role == 'Manager' %}<th>Price</th>{% endif %}<th>Quantity</th><th>Reorder at</th><th>Supplier</th></tr></thead>
+        <tbody><tr><td>SKU-2040</td><td>Instant Noodles</td>{% if user.role == 'Manager' %}<td></td>{% endif %}<td>40</td><td>5</td><td></td></tr>
+          {% if user.role == 'Manager' %}<tr><td>SKU-5001</td><td>Green Tea 500ml</td><td>1.60</td><td>24</td><td>6</td><td>Metro Beverages</td></tr>{% endif %}</tbody>
+      </table>
+      <p class="muted" style="margin:.6rem 0">The first row names the columns. <strong>SKU</strong> and <strong>Quantity</strong> are required. Optional: Reorder at, Reorder qty,
+        Supplier (name or number), PO number; empty = leave as it is.
+        {% if user.role == 'Manager' %}<br><strong>New products:</strong> a SKU that doesn't exist yet is added when the row has a <strong>Name</strong> and a <strong>Price</strong>.
+        {% else %}<br>New SKUs are skipped: only the Manager can add new products.{% endif %}</p>
+      <a href="/stock/import/template.csv" role="button" class="outline small">Download a template with every item</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

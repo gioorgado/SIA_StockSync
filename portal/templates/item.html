@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ '/' if user.role == 'Stock Clerk' else '/stock' }}">← Stock</a></p>
+<div class="page-head">
+  <div>
+    <h2>{{ item.name }} <span class="muted" style="font-size:1rem">{{ item.sku }}</span></h2>
+    <p>
+      <strong style="font-size:1.4rem; color:var(--ink)">{{ item.available }}</strong> available
+      {% if item.negative %}({{ item.quantity }} on record){% endif %} · reorder at {{ item.reorderThreshold }}
+      &nbsp;{% if item.negative %}{{ ui.badge('Negative', 'critical') }}{% elif item.low %}{{ ui.badge('Low', 'warning') }}{% else %}{{ ui.badge('OK', 'good') }}{% endif %}
+    </p>
+  </div>
+</div>
+
+<div class="grid-2" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr))">
+  <section class="panel">
+    <h3 style="margin-bottom:.8rem">Record a delivery</h3>
+    <form method="post" action="/stock/items/{{ item.sku }}/receipt">
+      <label>Quantity received <input name="quantity" type="number" min="1" required></label>
+      <label>PO number (optional) <input name="po_id" placeholder="PO-0001"></label>
+      <button>Record delivery</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h3 style="margin-bottom:.8rem">Adjust stock</h3>
+    <form method="post" action="/stock/items/{{ item.sku }}/adjust">
+      <label>Change (e.g. -2 or 5) <input name="change" type="number" required></label>
+      <label>Reason <input name="reason" placeholder="Damaged, count correction…" required></label>
+      <button class="outline">Save adjustment</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h3 style="margin-bottom:.8rem">Reorder settings</h3>
+    <form method="post" action="/stock/items/{{ item.sku }}/policy">
+      <label>Reorder when at or below <input name="threshold" type="number" min="0" value="{{ item.reorderThreshold }}" required></label>
+      <label>Quantity to order <input name="reorder_quantity" type="number" min="1" value="{{ item.reorderQuantity }}" required></label>
+      <label>Supplier
+        {% if suppliers is not none %}
+        <select name="supplier_id">
+          <option value="">— none —</option>
+          {% for sp in suppliers %}
+            <option value="{{ sp.id }}" {{ 'selected' if sp.id == item.supplierId }}>{{ sp.name }}{{ '' if sp.active else ' (inactive)' }}</option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <input name="supplier_id" type="number" value="{{ item.supplierId or '' }}" placeholder="Supplier ID">
+        <small>Supplier service is unavailable; type the supplier ID.</small>
+        {% endif %}
+      </label>
+      <button class="outline">Save settings</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:1.1rem">
+  <div class="panel-head"><h3>History</h3></div>
+  <table>
+    <thead><tr><th>Time (UTC)</th><th class="num">Change</th><th>Type</th><th>Reference</th><th>By</th></tr></thead>
+    <tbody>
+    {% for m in item.movements %}
+      <tr><td>{{ m.createdAt|when }}</td><td class="num">{{ '%+d'|format(m.change) }}</td>
+        <td>{{ ui.badge(m.reason|capitalize, {'DELIVERY': 'good', 'SALE': 'info'}.get(m.reason, '')) }}</td>
+        <td>{{ m.reference }}</td><td>{{ m.user }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">No movements yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

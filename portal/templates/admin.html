@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Admin{% endblock %}
+{% block sections %}
+<li><a href="#users">Users</a></li>
+<li><a href="#status">System status</a></li>
+{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>Admin</h2><p>People who can log in, and how the system is running.</p></div></div>
+
+<section class="panel" id="users">
+  <div class="panel-head"><h3>Users</h3><span class="hint">One account per person, for the whole system</span></div>
+  <table>
+    <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Reset password</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.full_name }}<br><span class="muted">{{ u.username }}</span></td>
+        <td>{{ u.role }}</td>
+        <td>{{ ui.badge('Active', 'good') if u.active else ui.badge('Deactivated') }}</td>
+        <td>
+          <form method="post" action="/admin/users/{{ u.id }}/password" class="row-form">
+            <input name="password" type="password" placeholder="New password" minlength="8" required style="width:11rem">
+            <button class="small outline">Reset</button>
+          </form>
+        </td>
+        <td>{% if u.id != user.id %}
+          <form method="post" action="/admin/users/{{ u.id }}/active"><button class="small outline secondary">{{ 'Deactivate' if u.active else 'Activate' }}</button></form>
+        {% endif %}</td>
+      </tr>
+    {% endfor %}
+    <tr>
+      <td colspan="5">
+        <form method="post" action="/admin/users" class="row-form">
+          <input name="full_name" placeholder="Full name" required style="flex:1; min-width:9rem">
+          <input name="username" placeholder="Username" required style="width:9rem">
+          <select name="role" required style="width:auto">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select>
+          <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required style="width:13rem">
+          <button class="small">Add user</button>
+        </form>
+      </td>
+    </tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="panel" id="status">
+  <div class="panel-head"><h3>System status</h3>
+    <div class="row-form">{% for h in health %}{{ ui.badge(h.name ~ (' up' if h.ok else ' down'), 'good' if h.ok else 'critical') }}{% endfor %}</div>
+  </div>
+  <table>
+    <thead><tr><th>Service</th><th>Sends</th><th class="num">Waiting</th><th class="num">Sent</th><th class="num">Failed</th></tr></thead>
+    <tbody>
+    {% for name, what, page in [('pos', 'Sales to Inventory', '/sales'), ('inventory', 'Reorders and deliveries to Supplier', '/stock'), ('supplier', 'Order emails to suppliers', '/purchasing'), ('equipment', 'Alert emails', '/equipment')] %}
+      {% set c = counts[name] %}
+      <tr><td>{{ {'pos': 'POS'}.get(name, name|capitalize) }}</td><td>{{ what }}</td>
+        {% if c %}
+          <td class="num">{{ c.PENDING + c.QUEUED }}</td><td class="num">{{ c.SENT }}</td>
+          <td class="num">{% if c.FAILED %}<a href="{{ page }}">{{ ui.badge(c.FAILED ~ ' failed', 'critical') }}</a>{% else %}0{% endif %}</td>
+        {% else %}<td colspan="3">{{ ui.badge('Unavailable', 'critical') }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

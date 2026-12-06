@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ sale.saleId }}{% endblock %}
+{% block content %}
+<section class="panel" style="max-width: 420px; margin: 1rem auto;">
+  <div style="text-align:center; margin-bottom:.8rem">
+    <strong style="font-size:1.15rem">{{ store }}</strong><br>
+    <span class="muted">Receipt {{ sale.saleId }} · {{ sale.completedAt|when }} UTC · Cashier: {{ sale.cashier }}</span>
+  </div>
+  <table>
+    <tbody>
+    {% for i in sale["items"] %}
+      <tr><td>{{ i.name }}<br><span class="muted">{{ i.quantity }} × {{ i.price|money }}</span></td><td class="num">{{ i.lineTotal|money }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th>Total</th><th class="num" style="font-size:1.2rem">{{ sale.total|money }}</th></tr></tfoot>
+  </table>
+  <p style="text-align:center; margin:1rem 0">Thank you!</p>
+  <div class="no-print row-form" style="justify-content:center">
+    <button onclick="window.print()">Print</button>
+    <a href="{{ '/' if user.role == 'Cashier' else '/sales' }}" role="button" class="outline">New sale</a>
+  </div>
+</section>
+{% endblock %}

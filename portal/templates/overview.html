@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block title %}Dashboard{% endblock %}
+{% block sections %}
+<li><a href="#summary">Summary</a></li>
+<li><a href="#sales">Sales this week</a></li>
+<li><a href="#stock">Lowest stock</a></li>
+<li><a href="#equipment">Equipment risk</a></li>
+<li><a href="#orders">Open orders</a></li>
+<li><a href="#recent">Recent sales</a></li>
+<li><a href="#attention">Needs attention</a></li>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>Good day, {{ user.full_name }}</h2><p>How the store is doing right now. Refreshes every 30 seconds.</p></div>
+  <div class="row-form">
+    {% for h in health %}{{ ui.badge(h.name ~ (' up' if h.ok else ' down'), 'good' if h.ok else 'critical') }}{% endfor %}
+  </div>
+</div>
+
+<div class="tiles" id="summary">
+  <a class="tile" href="/sales">
+    <div class="label">Sales today</div>
+    {% if sales %}
+      <div class="value">{{ sales.total|money }}</div>
+      <div class="sub">{{ sales.count }} sale{{ '' if sales.count == 1 else 's' }} · {{ sales.items_sold }} item{{ '' if sales.items_sold == 1 else 's' }} sold</div>
+      <div class="sub" style="margin-top:.3rem">{% if sales.waiting %}{{ ui.badge(sales.waiting ~ ' waiting for Inventory', 'warning') }}{% else %}{{ ui.badge('All synced', 'good') }}{% endif %}</div>
+    {% else %}<div class="value muted">–</div><div class="sub">{{ ui.badge('POS unavailable', 'critical') }}</div>{% endif %}
+  </a>
+
+  <a class="tile" href="/stock">
+    <div class="label">Items low on stock</div>
+    {% if stock %}
+      <div class="value">{{ stock.low }} <span class="muted" style="font-size:1rem;font-weight:400">of {{ stock['items'] }}</span></div>
+      <div class="sub">{{ stock['items'] - stock.low }} at a healthy level</div>
+      <div class="sub" style="margin-top:.3rem">{% if stock.problems %}{{ ui.badge(stock.problems ~ ' stock problems', 'warning') }}{% else %}{{ ui.badge('No stock problems', 'good') }}{% endif %}</div>
+    {% else %}<div class="value muted">–</div><div class="sub">{{ ui.badge('Inventory unavailable', 'critical') }}</div>{% endif %}
+  </a>
+
+  <a class="tile" href="/purchasing">
+    <div class="label">Open purchase orders</div>
+    {% if purchasing %}
+      <div class="value">{{ purchasing.open }}</div>
+      <div class="sub">{{ purchasing.by_status.CREATED }} waiting to email · {{ purchasing.by_status.SENT }} sent · {{ purchasing.by_status.CONFIRMED }} confirmed</div>
+      <div class="sub" style="margin-top:.3rem">{% if purchasing.failed %}{{ ui.badge(purchasing.failed ~ ' emails failed', 'critical') }}{% else %}{{ ui.badge('Emails OK', 'good') }}{% endif %}</div>
+    {% else %}<div class="value muted">–</div><div class="sub">{{ ui.badge('Supplier unavailable', 'critical') }}</div>{% endif %}
+  </a>
+
+  <a class="tile" href="/equipment">
+    <div class="label">Equipment at high risk</div>
+    {% if equipment %}
+      <div class="value">{{ equipment.levels.HIGH }} <span class="muted" style="font-size:1rem;font-weight:400">of {{ equipment.devices }}</span></div>
+      <div class="sub">{{ equipment.alerts }} active alert{{ '' if equipment.alerts == 1 else 's' }}</div>
+      <div class="sub" style="margin-top:.3rem">
+        {{ ui.badge(equipment.levels.LOW ~ ' low', 'good') }} {{ ui.badge(equipment.levels.MEDIUM ~ ' medium', 'warning') }} {{ ui.badge(equipment.levels.HIGH ~ ' high', 'critical') }}
+      </div>
+    {% else %}<div class="value muted">–</div><div class="sub">{{ ui.badge('Equipment unavailable', 'critical') }}</div>{% endif %}
+  </a>
+</div>
+
+<div class="grid-main">
+  <section class="panel" id="sales">
+    <div class="panel-head">
+      <h3>Sales this week</h3>
+      {% if sales %}<span class="hint">{{ sales.week_total|money }} from {{ sales.week_count }} sales in 7 days · hover a bar for details</span>{% endif %}
+    </div>
+    {% if sales %}{% set c = sales.chart %}
+    <svg class="chart" viewBox="0 0 700 210" width="100%" role="img" aria-label="Sales total per day for the last 7 days">
+      {% for g in c.grid %}
+        <line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ g.y }}" y2="{{ g.y }}" stroke="{{ '#c2c2c2' if g.v == 0 else '#e7e7e7' }}" stroke-width="1"/>
+        <text x="{{ c.left - 8 }}" y="{{ g.y + 4 }}" text-anchor="end">{{ '%g'|format(g.v) }}</text>
+      {% endfor %}
+      {% for b in c.bars %}
+        <g>
+          <title>{{ b.date }}: {{ b.total|money }} from {{ b.count }} sale{{ '' if b.count == 1 else 's' }}</title>
+          <rect x="{{ b.x - 6 }}" y="{{ c.grid[-1].y }}" width="{{ b.w + 12 }}" height="{{ c.bottom - c.grid[-1].y }}" fill="transparent"/>
+          {% if b.height > 0 %}
+            <rect class="bar" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.height }}" rx="4" fill="{{ '#257de0' if b.today else '#9cc3ef' }}"/>
+            {% if b.height > 4 %}<rect x="{{ b.x }}" y="{{ c.bottom - 4 }}" width="{{ b.w }}" height="4" fill="{{ '#257de0' if b.today else '#9cc3ef' }}"/>{% endif %}
+          {% endif %}
+          {% if b.today %}<text x="{{ b.cx }}" y="{{ b.y - 7 }}" text-anchor="middle" style="fill:var(--ink);font-weight:600">{{ b.total|money }}</text>{% endif %}
+          <text x="{{ b.cx }}" y="{{ c.bottom + 20 }}" text-anchor="middle" {% if b.today %}style="fill:var(--ink);font-weight:600"{% endif %}>{{ 'Today' if b.today else b.label }}</text>
+        </g>
+      {% endfor %}
+    </svg>
+    <details><summary class="muted">Show as a table</summary>
+      <table>
+        <thead><tr><th>Day</th><th class="num">Sales</th><th class="num">Total</th></tr></thead>
+        <tbody>{% for b in c.bars %}<tr><td>{{ b.date }}</td><td class="num">{{ b.count }}</td><td class="num">{{ b.total|money }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+    {% else %}<p class="empty">POS is unavailable.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h3>Top sellers today</h3><span class="hint">By items sold</span></div>
+    {% if sales and sales.top %}
+      <table>
+        <tbody>
+        {% for r in sales.top %}
+          <tr><td style="width:45%">{{ r.name }}<br><span class="muted">{{ r.revenue|money }}</span></td>
+            <td><div class="meter stock" style="margin:0"><span style="width: {{ [r.quantity / sales.top_max * 100, 3]|max }}%"></span></div></td>
+            <td class="num" style="width:3rem"><strong>{{ r.quantity }}</strong></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% elif sales %}<p class="empty">No sales yet today.</p>
+    {% else %}<p class="empty">POS is unavailable.</p>{% endif %}
+  </section>
+</div>
+
+<div class="grid-3">
+  <section class="panel" id="stock">
+    <div class="panel-head"><h3>Lowest stock</h3><a href="/stock" class="hint">All stock →</a></div>
+    {% if stock %}
+    <table>
+      <tbody>
+      {% for i in stock.lowest %}
+        <tr>
+          <td><a href="/stock/items/{{ i.sku }}">{{ i.name }}</a><br><span class="muted">{{ i.available }} left · reorder at {{ i.reorderThreshold }}</span></td>
+          <td style="width:38%">
+            <div class="meter stock {{ 'critical' if i.negative else ('warning' if i.low else '') }}" style="margin:0" role="img" aria-label="{{ i.available }} available">
+              <span style="width: {{ [[i.available / stock.scale * 100, 100]|min, 1]|max }}%"></span>
+              <i class="mark" style="left: {{ [i.reorderThreshold / stock.scale * 100, 100]|min }}%"></i></div>
+          </td>
+          <td style="width:4.5rem">{% if i.negative %}{{ ui.badge('Negative', 'critical') }}{% elif i.low %}{{ ui.badge('Low', 'warning') }}{% else %}{{ ui.badge('OK', 'good') }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty">Inventory is unavailable.</p>{% endif %}
+  </section>
+
+  <section class="panel" id="equipment">
+    <div class="panel-head"><h3>Equipment risk</h3><a href="/equipment" class="hint">All equipment →</a></div>
+    {% if equipment %}
+    <table>
+      <tbody>
+      {% for d in equipment.list %}{% set r = d.risk %}
+        <tr>
+          <td><a href="/equipment/devices/{{ d.id }}">{{ d.name }}</a><br><span class="muted">{{ d.location }}{% if d.activeAlert %} · alert {{ d.activeAlert.status|lower }}{% endif %}</span></td>
+          <td style="width:34%">{% if r %}{{ ui.meter(r.score, r.level) }}<span class="muted">{{ r.score }} / 100</span>{% else %}<span class="muted">No data</span>{% endif %}</td>
+          <td style="width:6.5rem">{{ ui.level(r.level if r else '') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty">Equipment is unavailable.</p>{% endif %}
+  </section>
+
+  <section class="panel" id="orders">
+    <div class="panel-head"><h3>Open purchase orders</h3><a href="/purchasing" class="hint">Purchasing →</a></div>
+    {% if purchasing %}
+      {% if purchasing.open_orders %}
+      <table>
+        <tbody>
+        {% for o in purchasing.open_orders %}
+          <tr><td><a href="/purchasing/orders/{{ o.poId }}">{{ o.poId }}</a><br><span class="muted">{{ o.quantity }} × {{ o.itemName }}</span></td>
+            <td>{{ o.supplierName }}</td><td>{{ ui.po(o.status) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="empty">{{ ui.badge('All clear', 'good') }} No open orders. New ones appear when stock runs low.</p>{% endif %}
+    {% else %}<p class="empty">Supplier is unavailable.</p>{% endif %}
+  </section>
+</div>
+
+<div class="grid-main">
+  <section class="panel" id="recent">
+    <div class="panel-head"><h3>Recent sales</h3><a href="/sales" class="hint">All sales →</a></div>
+    {% if sales and sales.recent %}
+    <table>
+      <thead><tr><th>Sale</th><th>Time (UTC)</th><th>Cashier</th><th class="num">Items</th><th class="num">Total</th><th>Stock</th></tr></thead>
+      <tbody>
+      {% for s in sales.recent %}
+        <tr><td><a href="/sales/receipt/{{ s.id }}">{{ s.saleId }}</a></td><td>{{ s.completedAt|when }}</td><td>{{ s.cashier }}</td>
+          <td class="num">{{ s["items"]|sum(attribute='quantity') }}</td><td class="num">{{ s.total|money }}</td>
+          <td>{% if s.synced %}{{ ui.badge('Synced', 'good') }}{% else %}{{ ui.badge('Waiting', 'warning') }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% elif sales %}<p class="empty">No sales yet.</p>
+    {% else %}<p class="empty">POS is unavailable.</p>{% endif %}
+  </section>
+
+  {% set failed = (sales.failed if sales else 0) + (stock.failed if stock else 0) + (purchasing.failed if purchasing else 0) + (equipment.failed if equipment else 0) %}
+  <section class="panel" id="attention">
+    <div class="panel-head"><h3>Needs attention</h3></div>
+    {% if failed or (stock and stock.problems) or (equipment and equipment.alerts) or (sales and sales.waiting) or (stock and stock.low) %}
+    <ul style="margin:0">
+      {% if equipment and equipment.alerts %}<li><a href="/equipment">{{ equipment.alerts }} equipment alert{{ '' if equipment.alerts == 1 else 's' }}</a> to follow up</li>{% endif %}
+      {% if stock and stock.low %}<li><a href="/stock">{{ stock.low }} item{{ '' if stock.low == 1 else 's' }}</a> low on stock (reorders are automatic)</li>{% endif %}
+      {% if stock and stock.problems %}<li><a href="/stock">{{ stock.problems }} stock problem{{ '' if stock.problems == 1 else 's' }}</a> to review</li>{% endif %}
+      {% if sales and sales.waiting %}<li><a href="/sales?waiting=true">{{ sales.waiting }} sale{{ '' if sales.waiting == 1 else 's' }}</a> still waiting to reach Inventory</li>{% endif %}
+      {% if sales and sales.failed %}<li><a href="/sales">{{ sales.failed }} failed call{{ '' if sales.failed == 1 else 's' }}</a> from POS</li>{% endif %}
+      {% if stock and stock.failed %}<li><a href="/stock">{{ stock.failed }} failed call{{ '' if stock.failed == 1 else 's' }}</a> from Inventory</li>{% endif %}
+      {% if purchasing and purchasing.failed %}<li><a href="/purchasing">{{ purchasing.failed }} supplier email{{ '' if purchasing.failed == 1 else 's' }}</a> could not be sent</li>{% endif %}
+      {% if equipment and equipment.failed %}<li><a href="/equipment">{{ equipment.failed }} alert email{{ '' if equipment.failed == 1 else 's' }}</a> could not be sent</li>{% endif %}
+    </ul>
+    {% else %}
+      <p class="empty" style="margin:0">{{ ui.badge('All clear', 'good') }} Nothing needs your attention.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+# docker compose up --build                      start the five apps
+# docker compose --profile setup run --rm seed  load demo data (once)
+# docker compose --profile demo up -d telemetry start the telemetry simulator
+
+x-app: &app
+  build: .
+  env_file: .env
+  restart: unless-stopped
+
+x-urls: &urls
+  # Inside Docker, "localhost" is the container itself, so services are reached by name.
+  POS_URL: http://pos:8001
+  INVENTORY_URL: http://inventory:8002
+  SUPPLIER_URL: http://supplier:8003
+  EQUIPMENT_URL: http://equipment:8004
+
+services:
+  portal:
+    <<: *app
+    environment: { <<: *urls, APP: portal, PORT: "8000", PORTAL_DB: /data/portal.db }
+    ports: ["8000:8000"]
+    volumes: [portal-data:/data]
+
+  pos:
+    <<: *app
+    environment: { <<: *urls, APP: pos, PORT: "8001", POS_DB: /data/pos.db }
+    ports: ["8001:8001"]
+    volumes: [pos-data:/data]
+
+  inventory:
+    <<: *app
+    environment: { <<: *urls, APP: inventory, PORT: "8002", INVENTORY_DB: /data/inventory.db }
+    ports: ["8002:8002"]
+    volumes: [inventory-data:/data]
+
+  supplier:
+    <<: *app
+    environment: { <<: *urls, APP: supplier, PORT: "8003", SUPPLIER_DB: /data/supplier.db }
+    ports: ["8003:8003"]
+    volumes: [supplier-data:/data]
+
+  equipment:
+    <<: *app
+    environment: { <<: *urls, APP: equipment, PORT: "8004", EQUIPMENT_DB: /data/equipment.db }
+    ports: ["8004:8004"]
+    volumes: [equipment-data:/data]
+
+  # One-time setup: the only container that mounts every app's volume.
+  seed:
+    build: .
+    env_file: .env
+    profiles: [setup]
+    command: ["python", "seed.py"]
+    environment:
+      PORTAL_DB: /portal/portal.db
+      POS_DB: /pos/pos.db
+      INVENTORY_DB: /inventory/inventory.db
+      SUPPLIER_DB: /supplier/supplier.db
+      EQUIPMENT_DB: /equipment/equipment.db
+    volumes:
+      - portal-data:/portal
+      - pos-data:/pos
+      - inventory-data:/inventory
+      - supplier-data:/supplier
+      - equipment-data:/equipment
+
+  telemetry:
+    build: .
+    env_file: .env
+    profiles: [demo]
+    restart: unless-stopped
+    command: ["python", "telemetry/agent.py", "--simulate"]
+    environment: { <<: *urls, TELEMETRY_QUEUE: /data/telemetry_queue.json }
+    volumes: [telemetry-data:/data]
+    depends_on: [equipment]
+
+volumes:
+  portal-data:
+  pos-data:
+  inventory-data:
+  supplier-data:
+  equipment-data:
+  telemetry-data:
