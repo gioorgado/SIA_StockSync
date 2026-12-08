@@ -51,14 +51,14 @@ Out of scope: card payments, multiple stores, machine learning, accounting/tax, 
 | Email | Python's built-in `smtplib`. If `SMTP_HOST` is empty, print emails to the console instead (for development). |
 | Background jobs | One simple loop per service, started at app startup, that runs every 10 seconds |
 | Tests | `pytest` + FastAPI `TestClient` |
-| Running | `docker compose up` (one container per app, each with its own data volume). Also provide `python run_all.py` to run all five without Docker. |
+| Running | `python run_all.py` runs all five apps as local processes, each with its own database file. No Docker. |
 
 **Settings in `.env.example`** (every key the code reads must be listed here, with a safe example value):
 
 | Key | Used by | Example |
 |---|---|---|
 | `SESSION_SECRET` | Portal | `change-me-long-random-string` |
-| `INVENTORY_URL`, `SUPPLIER_URL`, `EQUIPMENT_URL`, `POS_URL` | callers | `http://127.0.0.1:8002` … (use `127.0.0.1`, not `localhost`: on Windows `localhost` tries IPv6 first and adds about 2 seconds to every call). With Docker, `docker-compose.yml` overrides them with service names, e.g. `http://inventory:8002`, because `localhost` inside a container is the container itself. |
+| `INVENTORY_URL`, `SUPPLIER_URL`, `EQUIPMENT_URL`, `POS_URL` | callers | `http://127.0.0.1:8002` … (use `127.0.0.1`, not `localhost`: on Windows `localhost` tries IPv6 first and adds about 2 seconds to every call). |
 | `PORTAL_API_KEY` | key the Portal uses to call all four services | `change-me` |
 | `INVENTORY_API_KEY` | key POS uses to call Inventory | `change-me` |
 | `SUPPLIER_API_KEY` | key Inventory uses to call Supplier | `change-me` |
@@ -75,9 +75,7 @@ Out of scope: card payments, multiple stores, machine learning, accounting/tax, 
 
 ```
 stocksync/
-├── docker-compose.yml
-├── Dockerfile                 # one image; the app to run is chosen by the APP env variable
-├── run_all.py                 # starts the 5 apps without Docker (--only / --skip options)
+├── run_all.py                 # starts the 5 apps (--only / --skip options)
 ├── requirements.txt
 ├── .env.example
 ├── README.md
@@ -283,7 +281,7 @@ If Equipment is down, keep unsent readings in a local JSON file and send them, o
 
 ## 12. Build order
 
-1. **Foundation:** folders, `requirements.txt`, `.env.example`, `Dockerfile`, `docker-compose.yml`, `run_all.py`, the `common/` helpers (key check, role check, correlation ID, outbox, mailer), `/health` on all five apps, and the Portal's login, menu, and dashboard. Write `docs/API.md` listing every endpoint with an example request and response.
+1. **Foundation:** folders, `requirements.txt`, `.env.example`, `run_all.py`, the `common/` helpers (key check, role check, correlation ID, outbox, mailer), `/health` on all five apps, and the Portal's login, menu, and dashboard. Write `docs/API.md` listing every endpoint with an example request and response.
 2. **POS + Inventory:** products, product sync, checkout, sales, the pending-call sender, sales-events with the repeat check, stock pages. Check: a sale lowers stock once, even if it is sent twice.
 3. **Supplier:** reorder triggers, one open PO per item, deliveries, emails with retry, PO pages. Check: selling noodles down to the threshold creates one PO and one email.
 4. **Equipment:** devices, telemetry, `risk.py`, alerts, maintenance, settings, dashboard, agent. Check: the failing printer raises one alert and email; maintenance resolves it.
@@ -324,7 +322,7 @@ Tests run all five apps in one process with `TestClient`; calls between apps are
 
 ## 15. Done when
 
-- `docker compose up` (or `python run_all.py`) starts all five apps.
+- `python run_all.py` starts all five apps.
 - Every feature above works through the Portal, for every role.
 - All 19 tests pass.
 - Stopping any one service does not lose or corrupt data in the others, and everything catches up when it restarts.
