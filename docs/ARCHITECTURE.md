@@ -62,7 +62,7 @@ Products are owned by POS and copied into Inventory by the product sync, so name
 
 ## Phase D: Technology architecture
 
-Python 3.12, FastAPI + Uvicorn, SQLModel on SQLite, Jinja2 + Pico.css (no JavaScript framework), httpx for app-to-app calls, `smtplib` for email, and bcrypt for passwords. It runs as five containers with five volumes (`docker compose`), or as five local processes (`run_all.py`). One background loop per service runs every 10 seconds, retrying calls and emails and checking for 24-hour escalations.
+Python 3.12, FastAPI + Uvicorn, SQLModel on SQLite, Jinja2 + Pico.css (no JavaScript framework), httpx for app-to-app calls, `smtplib` for email, and bcrypt for passwords. It runs as five local processes, started together by `run_all.py`. One background loop per service runs every 10 seconds, retrying calls and emails and checking for 24-hour escalations.
 
 ## Phase E: Opportunities and solutions
 

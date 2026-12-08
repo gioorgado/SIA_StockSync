@@ -30,18 +30,10 @@ python seed.py              # demo products, suppliers, devices, and users
 
 ## Run
 
-**Without Docker:**
 ```bash
 python run_all.py                    # all five apps
 python run_all.py --simulate         # ...plus the telemetry simulator
 python run_all.py --skip inventory   # leave one out, to see the catch-up
-```
-
-**With Docker:**
-```bash
-docker compose up --build -d
-docker compose --profile setup run --rm seed     # once
-docker compose --profile demo up -d telemetry    # optional simulator
 ```
 
 Open **http://127.0.0.1:8000**.
@@ -69,7 +61,7 @@ Emails: with `SMTP_HOST` empty in `.env`, emails are printed to the console inst
    Or import it: click **Import stock from a file**, download the template, change the noodles quantity to 40 and add `PO-0001`, keep only that row, and upload it as **Goods received**. Check the preview, then confirm.
 
 **Catch-up after an outage**
-1. Stop Inventory (`python run_all.py --skip inventory`, or `docker compose stop inventory`).
+1. Stop Inventory (`python run_all.py --skip inventory`).
 2. Make a sale. It still works, and the recent sales list shows it as **Waiting**. As `manager`, the dashboard shows **Inventory down**, and the rest of the dashboard still works.
 3. Start Inventory again. Within about 10 seconds the sale turns **Synced**, and the stock goes down.
 

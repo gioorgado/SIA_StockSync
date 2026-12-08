@@ -1,4 +1,4 @@
-"""Start the five StockSync apps without Docker.
+"""Start the five StockSync apps.
 
   python run_all.py                       # all five
   python run_all.py --only portal pos     # just these
