@@ -54,7 +54,6 @@ USERS = [
     ("manager", "Store Manager", "Manager", "SEED_MANAGER_PASSWORD"),
     ("cashier", "Front Cashier", "Cashier", "SEED_CASHIER_PASSWORD"),
     ("clerk", "Stock Clerk", "Stock Clerk", "SEED_CLERK_PASSWORD"),
-    ("technician", "Maintenance Technician", "Technician", "SEED_TECHNICIAN_PASSWORD"),
 ]
 
 

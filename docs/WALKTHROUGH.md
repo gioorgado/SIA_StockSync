@@ -2,7 +2,7 @@
 
 ## Overview
 
-StockSync has four roles: Manager, Cashier, Stock Clerk and Technician. Everyone uses one web Portal with one login, and the menu shows only what that role may use. The Cashier, Stock Clerk and Technician do all their work on their Dashboard. The Manager also gets Sales, Stock, Purchasing, Equipment and Admin pages.
+StockSync has three roles: Manager, Cashier and Stock Clerk. Everyone uses one web Portal with one login, and the menu shows only what that role may use. The Cashier and Stock Clerk do all their work on their Dashboard. The Manager also gets Sales, Stock, Purchasing, Equipment and Admin pages.
 
 **Logging in.** Open the Portal at http://127.0.0.1:8000 and sign in. The demo data from `seed.py` creates one account per role:
 
@@ -11,9 +11,8 @@ StockSync has four roles: Manager, Cashier, Stock Clerk and Technician. Everyone
 | `manager` | Manager (owner) | Overview dashboard plus the full menu |
 | `cashier` | Cashier | Checkout and own recent sales |
 | `clerk` | Stock Clerk | Stock problems and stock levels |
-| `technician` | Technician | Equipment risk board |
 
-In local development all four accounts use the password set in `.env` (`12345678`). Change it before anyone else uses the system.
+In local development all three accounts use the password set in `.env` (`12345678`). Change it before anyone else uses the system.
 
 **Common to every screen**
 
@@ -58,21 +57,21 @@ The Stock Clerk's Dashboard shows stock problems first, then stock levels.
 
 The file needs a header row. **SKU** and **Quantity** are required; **Reorder at**, **Reorder qty**, **Supplier** and **PO number** are optional. Rows with a new SKU are skipped for the Stock Clerk.
 
-## Technician walkthrough
+## Equipment walkthrough (Manager)
 
-The Technician's Dashboard is the equipment board. It refreshes every 10 seconds, but not while you are typing.
+The Manager's **Equipment** page is the equipment board. It refreshes every 10 seconds, but not while you are typing.
 
-1. Log in as `technician`.
+1. Log in as `manager` and open **Equipment**.
 2. Read the device cards, highest risk first. Each shows a score out of 100, a bar marked at 40 and 70, and the top factor:
     - **Low risk** (green)
     - **Medium risk** (amber, "Inspection recommended")
     - **High risk** (red)
-3. A high score opens an alert and emails you. Click **Acknowledge** to show you are on it and stop repeat emails.
+3. A high score opens an alert and emails the maintenance contact. Click **Acknowledge** to show you are on it and stop repeat emails.
 4. Click a device name to open its detail page: the score-trend chart (hover a dot for time and score), what drives the score with a suggested action, and its alert and maintenance history.
 5. After fixing the device, click **Record maintenance**. This closes the alert and starts the device's history fresh.
-6. Use the collapsible sections at the bottom of the Dashboard to **Register a device** or manage **Alert emails**.
+6. Use the collapsible sections at the bottom of the page to **Register a device** or manage **Alert emails**.
 
-An alert not acknowledged within 24 hours is emailed again, to the Technician and the Manager.
+An alert not acknowledged within 24 hours is emailed again, to the maintenance contact and the Manager.
 
 ## Manager walkthrough
 
@@ -88,27 +87,27 @@ The Manager sees the whole store: an overview Dashboard plus five menu pages.
 4. **Purchasing**: purchase orders with a status filter, and suppliers (add and edit inline).
     - On an order's page, move it Sent → Confirmed → Received, or Cancel it.
     - An order stays Created until its email goes out. After 5 failed sends, fix the address or mail settings and click **Resend email**.
-5. **Equipment**: the Technician's board plus **Risk settings**: each metric's healthy and critical level, and each category's weight (weights must add up to 1.0). Every change records who made it.
+5. **Equipment**: the equipment board (see the Equipment walkthrough above) plus **Risk settings**: each metric's healthy and critical level, and each category's weight (weights must add up to 1.0). Every change records who made it.
 6. **Admin**:
     - **Users**: add users, reset passwords, and deactivate users. Deactivated users cannot log in. New passwords need 8+ characters.
     - **System status**: each service's health, and counts of calls and emails waiting, sent or failed.
 
 ## Permissions at a glance
 
-Only the Manager can reach every area. The other three roles each own one area.
+Only the Manager can reach every area. The other two roles each own one area.
 
-| Feature | Cashier | Stock Clerk | Technician | Manager |
-| --- | --- | --- | --- | --- |
-| Checkout, receipts, recent sales | Yes | — | — | Yes |
-| Add products, change prices | — | — | — | Yes |
-| Stock levels, deliveries, adjustments, reorder settings | — | Yes | — | Yes |
-| Import stock from a file | — | Yes (existing SKUs only) | — | Yes (can add new products) |
-| Retry failed stock updates | — | Yes | — | Yes |
-| Retry failed sales calls | — | — | — | Yes |
-| Purchase orders and suppliers | — | — | — | Yes |
-| Equipment board, acknowledge alerts, record maintenance, register devices | — | — | Yes | Yes |
-| Resend equipment alert emails | — | — | Yes | Yes |
-| Risk settings | — | — | — | Yes |
-| Users and system status (Admin) | — | — | — | Yes |
+| Feature | Cashier | Stock Clerk | Manager |
+| --- | --- | --- | --- |
+| Checkout, receipts, recent sales | Yes | — | Yes |
+| Add products, change prices | — | — | Yes |
+| Stock levels, deliveries, adjustments, reorder settings | — | Yes | Yes |
+| Import stock from a file | — | Yes (existing SKUs only) | Yes (can add new products) |
+| Retry failed stock updates | — | Yes | Yes |
+| Retry failed sales calls | — | — | Yes |
+| Purchase orders and suppliers | — | — | Yes |
+| Equipment board, acknowledge alerts, record maintenance, register devices | — | — | Yes |
+| Resend equipment alert emails | — | — | Yes |
+| Risk settings | — | — | Yes |
+| Users and system status (Admin) | — | — | Yes |
 
 Opening a page outside your role shows "Your role does not have access to this page."

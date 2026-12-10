@@ -32,7 +32,7 @@ One **Portal** that people use, and four **back-end services** that do the work.
 
 Automatic chains:
 1. **Sell-to-Replenish:** cashier completes a sale → POS sends it to Inventory → Inventory lowers stock exactly once → if stock ≤ reorder threshold, Inventory sends a reorder to Supplier → Supplier creates a purchase order (PO) → Supplier emails the supplier → goods are received in Inventory → the PO is closed.
-2. **Monitor-to-Maintain:** devices (or the simulator) send readings to Equipment → Equipment calculates a risk score → if High, Equipment creates an alert and emails the maintenance contact → technician acknowledges → technician records maintenance → the alert closes and the device's history is reset.
+2. **Monitor-to-Maintain:** devices (or the simulator) send readings to Equipment → Equipment calculates a risk score → if High, Equipment creates an alert and emails the maintenance contact → Manager acknowledges → Manager records maintenance → the alert closes and the device's history is reset.
 
 Out of scope: card payments, multiple stores, machine learning, accounting/tax, customer accounts, e-commerce, a message broker. Store no customer personal data.
 
@@ -68,7 +68,7 @@ Out of scope: card payments, multiple stores, machine learning, accounting/tax, 
 | `MAINTENANCE_EMAIL` | Equipment alerts | `tech@cornermart.test` |
 | `MANAGER_EMAIL` | Equipment 24-hour escalation | `manager@cornermart.test` |
 | `DEFAULT_REORDER_THRESHOLD`, `DEFAULT_REORDER_QUANTITY` | Inventory, for products added in POS | `5`, `20` |
-| `SEED_MANAGER_PASSWORD`, `SEED_CASHIER_PASSWORD`, `SEED_CLERK_PASSWORD`, `SEED_TECHNICIAN_PASSWORD` | `seed.py` | `change-me` |
+| `SEED_MANAGER_PASSWORD`, `SEED_CASHIER_PASSWORD`, `SEED_CLERK_PASSWORD` | `seed.py` | `change-me` |
 | `PORTAL_DB`, `POS_DB`, `INVENTORY_DB`, `SUPPLIER_DB`, `EQUIPMENT_DB` | each app | `data/portal.db` … |
 
 ## 4. Folder layout
@@ -95,7 +95,7 @@ stocksync/
 
 **Login.** The Portal has the only `User` table (`id, username, full_name, password_hash, role, active`). Use a signed session cookie (`SessionMiddleware`, secret from `.env`). On a failed login, show "Wrong username or password". Deactivated users cannot log in. If someone opens a page without being logged in, redirect them to `/login` (HTTP 303), then back to the page they wanted. Each person has **one account for the whole system**.
 
-**Roles.** Four roles. The Manager (the store owner) is above everyone and also does the purchasing; the other three roles are peers, each with its own area.
+**Roles.** Three roles. The Manager (the store owner) is above everyone and also does the purchasing and looks after equipment; the other two roles are peers, each with its own area.
 
 **Few pages: related things share a page.** Each area is one page with sections, and detail pages open from it.
 
@@ -105,10 +105,9 @@ stocksync/
 |---|---|---|---|
 | Cashier | Dashboard | **Checkout** (cart, product list), then **my recent sales** | Make sales, see own sales and receipts |
 | Stock Clerk | Dashboard | **Stock problems**, **stock levels**, and any failed calls to Supplier | View stock, record deliveries, adjust stock, change reorder settings and the item's supplier, review stock problems |
-| Technician | Dashboard | **Device risk cards**, **alerts**, register-a-device form, alert emails, and any failed alert emails | View risk dashboard, acknowledge alerts, record maintenance, register devices |
-| Manager | Dashboard, Sales, Stock, Purchasing, Equipment, Admin | An **overview**: one tile per area with its key numbers and the health of the four services; a **sales-per-day bar chart for the last 7 days** (today highlighted, hover for details, table view); **today's top sellers**; the **5 items closest to their reorder point**; an **equipment risk** list; **open purchase orders**; **recent sales**; and a "Needs attention" list | Everything above, plus purchasing (POs, supplier emails, suppliers), products and prices, users, and risk settings |
+| Manager | Dashboard, Sales, Stock, Purchasing, Equipment, Admin | An **overview**: one tile per area with its key numbers and the health of the four services; a **sales-per-day bar chart for the last 7 days** (today highlighted, hover for details, table view); **today's top sellers**; the **5 items closest to their reorder point**; an **equipment risk** list; **open purchase orders**; **recent sales**; and a "Needs attention" list | Everything above, plus purchasing (POs, supplier emails, suppliers), equipment (risk dashboard, acknowledge alerts, record maintenance, register devices), products and prices, users, and risk settings |
 
-The Manager's pages: **Sales** = the Cashier's dashboard plus all cashiers' sales, products and prices, and failed POS calls. **Stock** = the Stock Clerk's dashboard. **Purchasing** = purchase orders (status filter), suppliers (add/edit inline), failed supplier emails. **Equipment** = the Technician's dashboard plus a link to Risk settings. **Admin** = users (add, reset password, deactivate) and system status (each service's health and its waiting/sent/failed calls or emails).
+The Manager's pages: **Sales** = the Cashier's dashboard plus all cashiers' sales, products and prices, and failed POS calls. **Stock** = the Stock Clerk's dashboard. **Purchasing** = purchase orders (status filter), suppliers (add/edit inline), failed supplier emails. **Equipment** = device risk cards, alerts, register-a-device form, alert emails and any failed alert emails, plus a link to Risk settings. **Admin** = users (add, reset password, deactivate) and system status (each service's health and its waiting/sent/failed calls or emails).
 
 Detail pages: receipt, stock item, purchase order, device, risk settings (Manager).
 
@@ -219,12 +218,12 @@ Tables:
 - `Reading(id, device_id, recorded_at, metrics JSON, idempotency_key unique)`
 - `RiskScore(id, device_id, reading_id, score, level, factors JSON, created_at)`
 - `Alert(id, device_id, score, status, created_at, last_emailed_at, last_emailed_score, acknowledged_by, acknowledged_at, resolved_at)`. Status is OPEN, NOTIFIED, ACKNOWLEDGED, or RESOLVED.
-- `MaintenanceLog(id, device_id, action, technician, performed_at, alert_id)`
+- `MaintenanceLog(id, device_id, action, performed_by, performed_at, alert_id)`
 - `Threshold(metric PK, category, healthy, critical)` and `CategoryWeight(category PK, weight)`, created with the defaults below on first start, editable by the Manager
 - `SettingsChange(id, what, old_value, new_value, changed_by, changed_at)`: history of every settings change
 - plus `ProcessedRequest`, `EmailLog`
 
-API (Technician and Manager unless noted):
+API (Manager only):
 - `POST /api/v1/equipment`: register a device (409 if the ID or serial number already exists).
 - `GET /api/v1/equipment/risk-summary`: every device with its latest level. (Declare fixed paths like this one before the `/{id}` paths.)
 - `GET/PUT /api/v1/equipment/settings` [Manager]: thresholds, weights, and change history (weights must add up to 1.0, healthy must be below critical).
@@ -263,13 +262,13 @@ API (Technician and Manager unless noted):
 
 **Alerts:**
 - HIGH and the device has no active alert (OPEN, NOTIFIED, or ACKNOWLEDGED) → create one and email `MAINTENANCE_EMAIL`. After it sends, set NOTIFIED.
-- Only one active alert per device. Repeat emails happen only while the alert is OPEN or NOTIFIED; **once a technician ACKNOWLEDGES it, no more repeats are sent** until it is resolved.
+- Only one active alert per device. Repeat emails happen only while the alert is OPEN or NOTIFIED; **once the Manager ACKNOWLEDGES it, no more repeats are sent** until it is resolved.
   - **Score rise** (checked when a new reading is scored): if the new score is 10+ points above `last_emailed_score`, email `MAINTENANCE_EMAIL` again.
   - **24-hour escalation** (checked by the **background loop**, so it fires even if the device stops sending): if `last_emailed_at` — or `created_at` if no email has gone out yet — is more than 24 hours ago, email both `MAINTENANCE_EMAIL` and `MANAGER_EMAIL`, and set `last_emailed_at` to now.
 - Email contents: device name, ID, location, score, level, top 3 factors with values, and a suggested action for the top factor (e.g. CPU temperature: "Check ventilation and fans"; disk: "Free up or replace the disk"; printer errors: "Check the printer head, paper path, and cable").
 - **Recording maintenance** saves the log, sets `baseline_at` to now (so trend and old values start fresh), and marks the active alert RESOLVED.
 
-Portal (Technician's dashboard, Manager's **Equipment** page), refreshing every 10 seconds: one **risk card** per device, highest risk first (coloured top edge, the level written out, score with a 0-100 bar marked at 40 and 70, last reading time, top factor, Acknowledge button); the **alerts** list with Acknowledge; a collapsible register-device form; collapsible alert-email history. Device page: details, a **score-trend chart** of the last 20 readings (with a table view), the factors driving the score with suggested actions, alert history, maintenance history, and a "Record maintenance" form. **Risk settings** page (Manager) for thresholds and weights with change history.
+Portal (Manager's **Equipment** page), refreshing every 10 seconds: one **risk card** per device, highest risk first (coloured top edge, the level written out, score with a 0-100 bar marked at 40 and 70, last reading time, top factor, Acknowledge button); the **alerts** list with Acknowledge; a collapsible register-device form; collapsible alert-email history. Device page: details, a **score-trend chart** of the last 20 readings (with a table view), the factors driving the score with suggested actions, alert history, maintenance history, and a "Record maintenance" form. **Risk settings** page (Manager) for thresholds and weights with change history.
 
 ## 11. Telemetry agent (`telemetry/agent.py`)
 
@@ -294,7 +293,7 @@ If Equipment is down, keep unsent readings in a local JSON file and send them, o
 - 10 products with the same SKUs in POS and Inventory (e.g. `SKU-1001` Bottled Water 0.80, `SKU-2040` Instant Noodles 1.20). `SKU-2040` starts at quantity 6, threshold 5, reorder quantity 40.
 - 2 suppliers with every SKU assigned to one of them.
 - 3 devices: `EQ-POS-01`, `EQ-POS-02`, `EQ-PRN-01` (one out of warranty).
-- 4 Portal users, one per role (`manager`, `cashier`, `clerk`, `technician`), with passwords from `.env`.
+- 3 Portal users, one per role (`manager`, `cashier`, `clerk`), with passwords from `.env`.
 
 ## 14. Tests (`pytest`, keep them short)
 
@@ -310,7 +309,7 @@ Tests run all five apps in one process with `TestClient`; calls between apps are
 8. Supplier: two triggers for the same SKU give one open PO and one email.
 9. Supplier: an invalid status change returns 409.
 10. Supplier: a failing SMTP server leaves the PO CREATED and the email FAILED after 5 tries.
-11. Equipment: a HIGH reading creates one alert and one email; a second does not; after 24 hours (fake the clock) the background check emails the technician and manager, but not once the alert is acknowledged; maintenance resolves it.
+11. Equipment: a HIGH reading creates one alert and one email; a second does not; after 24 hours (fake the clock) the background check emails the maintenance contact and manager, but not once the alert is acknowledged; maintenance resolves it.
 12. Equipment: the same reading sent twice is stored once.
 13. POS: a sale still succeeds when Inventory is unreachable, and is sent once it is back.
 14. Security: an API call without a key gets 401; the Portal key without `X-User` gets 401; a wrong role gets 403 from the service; a logged-out page visit redirects to `/login`.
@@ -318,7 +317,7 @@ Tests run all five apps in one process with `TestClient`; calls between apps are
 16. Inventory + Supplier: recording a delivery for an item with an open PO marks that PO RECEIVED, and a later low-stock sale can create a new PO.
 17. POS + Inventory: adding a product in POS creates it in Inventory with quantity 0 and the default reorder settings; renaming it updates the name only.
 18. Retries keep the request ID: a pending call retried after a failure sends the same `X-Correlation-ID` it was created with.
-19. Portal: the Cashier, Stock Clerk, and Technician each see only Dashboard in the menu, with their whole area on it; the Manager sees Dashboard, Sales, Stock, Purchasing, Equipment, Admin; opening another role's page gives 403.
+19. Portal: the Cashier and Stock Clerk each see only Dashboard in the menu, with their whole area on it; the Manager sees Dashboard, Sales, Stock, Purchasing, Equipment, Admin; opening another role's page gives 403.
 
 ## 15. Done when
 

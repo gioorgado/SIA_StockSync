@@ -11,7 +11,7 @@ All four services speak JSON. Every call needs `X-API-Key`. Calls from the Porta
 
 Errors are `{"error": "<message>"}` with 400 bad input, 401 no valid key, 403 not allowed, 404 not found, 409 conflict, or 503 unavailable.
 
-Roles: **C** Cashier, **SC** Stock Clerk, **T** Technician, **M** Manager (owner; also does the purchasing).
+Roles: **C** Cashier, **SC** Stock Clerk, **M** Manager (owner; also does the purchasing).
 
 ## Every service
 
@@ -78,17 +78,17 @@ Also `GET /api/v1/emails?status=FAILED` and `POST /api/v1/emails/{id}/resend` (M
 
 | Endpoint | Who | Request → response |
 |---|---|---|
-| `POST /api/v1/equipment` | T, M | `{"id": "EQ-SCN-01", "name": "Counter scanner", "type": "BARCODE_SCANNER", "serialNo": "BS-3001", "location": "Counter 1", "installDate": "2025-02-01", "warrantyEnd": "2027-02-01", "expectedLifeMonths": 48}` → `201 {...device}`; 409 if the ID or serial already exists |
-| `GET /api/v1/equipment/risk-summary` | T, M | → `200 [{...device, "risk": {"score": 70.0, "level": "HIGH", "factors": {...}, "recordedAt": "..."}, "activeAlert": {...} or null}]` |
+| `POST /api/v1/equipment` | M | `{"id": "EQ-SCN-01", "name": "Counter scanner", "type": "BARCODE_SCANNER", "serialNo": "BS-3001", "location": "Counter 1", "installDate": "2025-02-01", "warrantyEnd": "2027-02-01", "expectedLifeMonths": 48}` → `201 {...device}`; 409 if the ID or serial already exists |
+| `GET /api/v1/equipment/risk-summary` | M | → `200 [{...device, "risk": {"score": 70.0, "level": "HIGH", "factors": {...}, "recordedAt": "..."}, "activeAlert": {...} or null}]` |
 | `GET /api/v1/equipment/settings` | M | → `200 {"thresholds": [{"metric": "cpuTempC", "category": "Hardware", "healthy": 65, "critical": 90}], "weights": {"Hardware": 0.3, ...}, "history": [...]}` |
 | `PUT /api/v1/equipment/settings` | M | `{"thresholds": [{"metric": "cpuTempC", "healthy": 60, "critical": 88}], "weights": {"Hardware": 0.3, "Network": 0.2, "Peripherals": 0.2, "Stability": 0.2, "Age": 0.1}}` → `200 {...settings}`; 400 if the weights don't add to 1.0 or healthy ≥ critical |
-| `GET /api/v1/equipment/{id}` | T, M | → `200 {...device, "agePct": 72.9, "risk": {...}, "scores": [last 20], "alerts": [...], "maintenance": [...]}` |
+| `GET /api/v1/equipment/{id}` | M | → `200 {...device, "agePct": 72.9, "risk": {...}, "scores": [last 20], "alerts": [...], "maintenance": [...]}` |
 | `POST /api/v1/equipment/{id}/telemetry` | telemetry key | Header `Idempotency-Key: EQ-PRN-01-20261206T132000`; `{"recordedAt": "2026-12-06T13:20:00Z", "metrics": {"printerErrors24h": 9}}` → `202 {"status": "accepted", "readingId": "R-12"}`; a repeat → 200; unknown device → 404; unknown metric → 400 |
-| `GET /api/v1/equipment/{id}/risk` | T, M | → `200 {"deviceId": "EQ-PRN-01", "score": 70.0, "level": "HIGH", "factors": {"values": {...}, "subScores": {...}, "categoryScores": {...}, "base": 41.2, "trend": 0, "criticalFloor": true, "top": [{"metric": "printerErrors24h", "value": 9, "subScore": 100, "action": "Check the printer head, paper path, and cable"}]}}` |
-| `POST /api/v1/equipment/{id}/maintenance-logs` | T, M | `{"action": "Replaced print head"}` → `201 {"id": 1, "technician": "technician", "alertId": 1, "resolvedAlert": 1, ...}` |
-| `GET /api/v1/alerts?status=OPEN` | T, M | → `200 [{"id": 1, "deviceId": "EQ-PRN-01", "score": 70.0, "status": "NOTIFIED", "lastEmailedAt": "...", ...}]` |
-| `POST /api/v1/alerts/{id}/acknowledge` | T, M | → `200 {...alert, "status": "ACKNOWLEDGED"}`; 409 if already acknowledged or resolved |
+| `GET /api/v1/equipment/{id}/risk` | M | → `200 {"deviceId": "EQ-PRN-01", "score": 70.0, "level": "HIGH", "factors": {"values": {...}, "subScores": {...}, "categoryScores": {...}, "base": 41.2, "trend": 0, "criticalFloor": true, "top": [{"metric": "printerErrors24h", "value": 9, "subScore": 100, "action": "Check the printer head, paper path, and cable"}]}}` |
+| `POST /api/v1/equipment/{id}/maintenance-logs` | M | `{"action": "Replaced print head"}` → `201 {"id": 1, "performedBy": "manager", "alertId": 1, "resolvedAlert": 1, ...}` |
+| `GET /api/v1/alerts?status=OPEN` | M | → `200 [{"id": 1, "deviceId": "EQ-PRN-01", "score": 70.0, "status": "NOTIFIED", "lastEmailedAt": "...", ...}]` |
+| `POST /api/v1/alerts/{id}/acknowledge` | M | → `200 {...alert, "status": "ACKNOWLEDGED"}`; 409 if already acknowledged or resolved |
 
-Also `GET /api/v1/emails` and `POST /api/v1/emails/{id}/resend` (T, M).
+Also `GET /api/v1/emails` and `POST /api/v1/emails/{id}/resend` (M).
 
 Metrics a device may send: `cpuTempC`, `diskUsedPct`, `memoryUsedPct`, `latencyMs`, `packetLossPct`, `printerErrors24h`, `scannerFailRatePct`, `unplannedReboots7d`, `transactionErrorPct`. (`agePct` is calculated by the service.)

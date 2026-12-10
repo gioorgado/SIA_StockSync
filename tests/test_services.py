@@ -153,16 +153,16 @@ def test_11_alert_email_escalation_and_maintenance(system):
     assert system.mail.sent[1]["to"] == "tech@test.test, manager@test.test"
     assert check_escalations() == []  # not again right away
 
-    r = system.equipment.post(f"/api/v1/alerts/{alert_id}/acknowledge", headers=as_role("Technician"))
+    r = system.equipment.post(f"/api/v1/alerts/{alert_id}/acknowledge", headers=as_role(MANAGER, "manager"))
     assert r.status_code == 200
     assert system.equipment.post(f"/api/v1/alerts/{alert_id}/acknowledge",
-                                 headers=as_role("Technician")).status_code == 409
+                                 headers=as_role(MANAGER, "manager")).status_code == 409
     age_alert()
     equipment_background()
     assert len(system.mail.sent) == 2  # acknowledged: no more repeats
 
     r = system.equipment.post("/api/v1/equipment/EQ-PRN-01/maintenance-logs", json={"action": "Cleaned print head"},
-                              headers=as_role("Technician"))
+                              headers=as_role(MANAGER, "manager"))
     assert r.json()["resolvedAlert"] == alert_id
     with EQ_DB.session() as s:
         assert s.get(Alert, alert_id).status == "RESOLVED"
@@ -201,7 +201,7 @@ def test_14_security(system):
     assert system.inventory.get("/api/v1/inventory/items", headers={"X-API-Key": "k-portal"}).status_code == 401
     assert system.inventory.get("/api/v1/inventory/items", headers=as_role(CASHIER)).status_code == 403
     assert system.inventory.get("/api/v1/inventory/items", headers=as_service("pos")).status_code == 403
-    assert system.equipment.get("/api/v1/equipment/settings", headers=as_role("Technician")).status_code == 403
+    assert system.equipment.get("/api/v1/equipment/settings", headers=as_role(CASHIER)).status_code == 403
     r = system.portal.get("/stock")
     assert r.status_code == 303 and r.headers["location"].startswith("/login?next=")
 

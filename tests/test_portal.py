@@ -6,18 +6,16 @@ from fastapi.testclient import TestClient
 import portal.app as portal_app
 from tests.conftest import login
 
-# The Cashier, Stock Clerk, and Technician have everything on their Dashboard; the Manager has six sections.
+# The Cashier and Stock Clerk have everything on their Dashboard; the Manager has six sections.
 EXPECTED_MENU = {
     "cashier": ["Dashboard"],
     "clerk": ["Dashboard"],
-    "technician": ["Dashboard"],
     "manager": ["Dashboard", "Sales", "Stock", "Purchasing", "Equipment", "Admin"],
 }
 # What each role's dashboard shows
 EXPECTED_DASHBOARD = {
     "cashier": ["Cart", "Products", "My recent sales"],
     "clerk": ["Stock problems", "Stock levels"],
-    "technician": ["Equipment", "Alerts", "Register a device"],
     "manager": ["Sales today", "Items low on stock", "Open purchase orders", "Equipment at high risk"],
 }
 
@@ -48,8 +46,7 @@ def test_19_each_role_sees_only_its_menu_and_area(system):
     cashier = client_for("cashier")
     assert cashier.get("/stock").status_code == 403
     assert cashier.post("/admin/users", data={"username": "x"}).status_code == 403
-    technician = client_for("technician")
-    assert technician.get("/equipment/settings").status_code == 403
+    assert clerk.get("/equipment/devices/EQ-PRN-01").status_code == 403
 
 
 def test_wrong_password_and_every_page_renders_for_the_manager(system):
@@ -89,7 +86,7 @@ def test_device_page_draws_the_score_chart(system):
     from tests.test_services import reading
     for errors in (2, 4, 9):
         reading(system, "EQ-PRN-01", {"printerErrors24h": errors})
-    page = client_for("technician").get("/equipment/devices/EQ-PRN-01").text
+    page = client_for("manager").get("/equipment/devices/EQ-PRN-01").text
     assert "<polyline" in page and page.count('class="dot"') == 3
     assert "High risk" in page
 

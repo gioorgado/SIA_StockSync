@@ -21,7 +21,7 @@ Organised by the phases of the TOGAF Architecture Development Method (ADM), foll
   pos.db     inventory.db     supplier.db    equipment.db
                                    │               │
                                    ▼               ▼
-                             SMTP: supplier   SMTP: technician
+                             SMTP: supplier   SMTP: maintenance
                              order emails     and manager alerts
 ```
 
@@ -36,7 +36,7 @@ Arrows between services are calls sent through each caller's outbox (`PendingCal
 
 - Problem: stock runs out without anyone noticing, reorders are manual, and broken tills or printers are found only when they fail.
 - Vision: sales update stock automatically, low stock reorders itself, and equipment warns before it fails, all from one simple Portal.
-- Stakeholders: Manager (owner, also does the purchasing), Cashier, Stock Clerk, Technician, suppliers.
+- Stakeholders: Manager (owner, also does the purchasing and looks after equipment), Cashier, Stock Clerk, suppliers, maintenance contact.
 
 ## Phase B: Business architecture
 

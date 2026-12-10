@@ -12,7 +12,7 @@ os.environ.update({
     "SMTP_HOST": "", "STORE_NAME": "Test Mart", "STORE_CONTACT_EMAIL": "owner@test.test",
     "MAINTENANCE_EMAIL": "tech@test.test", "MANAGER_EMAIL": "manager@test.test",
     "DEFAULT_REORDER_THRESHOLD": "5", "DEFAULT_REORDER_QUANTITY": "20",
-    **{f"SEED_{r}_PASSWORD": "12345678" for r in ["MANAGER", "CASHIER", "CLERK", "TECHNICIAN"]},
+    **{f"SEED_{r}_PASSWORD": "12345678" for r in ["MANAGER", "CASHIER", "CLERK"]},
     **{f"{a.upper()}_DB": os.path.join(TMP, f"{a}.db") for a in ["portal", "pos", "inventory", "supplier", "equipment"]},
 })
 

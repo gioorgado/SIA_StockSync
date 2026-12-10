@@ -10,9 +10,8 @@ from common.config import env
 
 CASHIER = "Cashier"
 STOCK_CLERK = "Stock Clerk"
-TECHNICIAN = "Technician"
 MANAGER = "Manager"
-ROLES = [MANAGER, CASHIER, STOCK_CLERK, TECHNICIAN]
+ROLES = [MANAGER, CASHIER, STOCK_CLERK]
 
 
 class ApiError(Exception):

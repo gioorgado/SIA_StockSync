@@ -12,7 +12,7 @@ from common.db import Database
 from common.middleware import CorrelationIdMiddleware, get_logger, log_change
 from common.outbox import (EmailLog, ProcessedRequest, list_emails, queue_email, resend_email, send_email_now,
                            send_queued, start_loop)
-from common.security import MANAGER, TECHNICIAN, ApiError, Caller, allow, api_caller, install_error_handlers
+from common.security import MANAGER, ApiError, Caller, allow, api_caller, install_error_handlers
 from equipment import risk
 from equipment.models import (Alert, CategoryWeight, Device, MaintenanceLog, Reading, RiskScore, SettingsChange,
                               Threshold)
@@ -22,7 +22,7 @@ DB = Database(env("EQUIPMENT_DB", "data/equipment.db"),
                ProcessedRequest, EmailLog])
 log = get_logger("equipment")
 auth = api_caller({"EQUIPMENT_API_KEY": "telemetry"})
-STAFF = [TECHNICIAN, MANAGER]
+STAFF = [MANAGER]
 DEVICE_TYPES = ["POS_TERMINAL", "RECEIPT_PRINTER", "BARCODE_SCANNER", "NETWORK_DEVICE"]
 ACTIVE_ALERT = ["OPEN", "NOTIFIED", "ACKNOWLEDGED"]
 EMAILING_ALERT = ["OPEN", "NOTIFIED"]
@@ -313,7 +313,7 @@ def device_detail(device_id: str, caller: Caller = Depends(auth)):
         result["alerts"] = [alert_json(a, device) for a in alerts]
         logs = s.exec(select(MaintenanceLog).where(MaintenanceLog.device_id == device_id)
                       .order_by(MaintenanceLog.id.desc())).all()
-        result["maintenance"] = [{"id": m.id, "action": m.action, "technician": m.technician,
+        result["maintenance"] = [{"id": m.id, "action": m.action, "performedBy": m.performed_by,
                                   "performedAt": iso(m.performed_at), "alertId": m.alert_id} for m in logs]
         return result
 
@@ -431,14 +431,14 @@ def record_maintenance(device_id: str, data: MaintenanceIn, caller: Caller = Dep
     with DB.session() as s:
         device = get_device(s, device_id)
         active = s.exec(select(Alert).where(Alert.device_id == device_id, Alert.status.in_(ACTIVE_ALERT))).first()
-        entry = MaintenanceLog(device_id=device_id, action=data.action.strip(), technician=caller.name,
+        entry = MaintenanceLog(device_id=device_id, action=data.action.strip(), performed_by=caller.name,
                                alert_id=active.id if active else None)
         s.add(entry)
         device.baseline_at = now()
         if active:
             active.status, active.resolved_at = "RESOLVED", now()
         s.commit()
-        result = {"id": entry.id, "deviceId": device_id, "action": entry.action, "technician": entry.technician,
+        result = {"id": entry.id, "deviceId": device_id, "action": entry.action, "performedBy": entry.performed_by,
                   "performedAt": iso(entry.performed_at), "alertId": entry.alert_id,
                   "resolvedAlert": active.id if active else None}
     log_change(log, caller.name, f"maintenance on {device_id}: {data.action}; alert resolved: {result['resolvedAlert']}")

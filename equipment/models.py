@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Column, JSON
+from sqlalchemy import Column, JSON, String
 from sqlmodel import Field, SQLModel
 
 from common.config import now
@@ -54,7 +54,8 @@ class MaintenanceLog(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     device_id: str = Field(index=True)
     action: str
-    technician: str
+    # who did it; the column keeps its old name so existing databases still work
+    performed_by: str = Field(sa_column=Column("technician", String, nullable=False))
     performed_at: datetime = Field(default_factory=now)
     alert_id: int | None = None
 

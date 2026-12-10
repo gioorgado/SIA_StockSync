@@ -3,7 +3,7 @@
 {% block title %}{{ d.name }}{% endblock %}
 {% block content %}
 {% set r = d.risk %}
-<p><a href="{{ '/' if user.role == 'Technician' else '/equipment' }}">← Equipment</a></p>
+<p><a href="/equipment">← Equipment</a></p>
 <div class="page-head">
   <div>
     <h2>{{ d.name }} <span class="muted" style="font-size:1rem">{{ d.id }}</span></h2>
@@ -116,7 +116,7 @@
     <table>
       <tbody>
       {% for m in d.maintenance %}
-        <tr><td>{{ m.performedAt|when }}</td><td>{{ m.action }}</td><td class="muted">{{ m.technician }}</td></tr>
+        <tr><td>{{ m.performedAt|when }}</td><td>{{ m.action }}</td><td class="muted">{{ m.performedBy }}</td></tr>
       {% else %}<tr><td class="empty">No maintenance recorded.</td></tr>{% endfor %}
       </tbody>
     </table>

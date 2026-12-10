@@ -2,7 +2,7 @@
 four services' APIs.
 
 Pages are merged by area so there are few of them:
-- Cashier, Stock Clerk, Technician: everything they need is on their Dashboard.
+- Cashier, Stock Clerk: everything they need is on their Dashboard.
 - Manager: Dashboard (overview), Sales, Stock, Purchasing, Equipment, Admin.
 Detail pages (receipt, stock item, purchase order, device, risk settings) open from those."""
 import contextvars
@@ -29,7 +29,7 @@ from common import http
 from common.config import env, now
 from common.db import Database
 from common.middleware import CorrelationIdMiddleware, correlation_id, get_logger, log_change
-from common.security import CASHIER, MANAGER, ROLES, STOCK_CLERK, TECHNICIAN
+from common.security import CASHIER, MANAGER, ROLES, STOCK_CLERK
 from portal import importer
 from portal.models import User, check_password, hash_password
 
@@ -54,10 +54,10 @@ MENU = [
     ("Admin", "/admin", [MANAGER]),
 ]
 
-# Which areas each role may open (the Cashier, Stock Clerk, and Technician see theirs on the Dashboard)
+# Which areas each role may open (the Cashier and Stock Clerk see theirs on the Dashboard)
 SALES_ROLES = [CASHIER, MANAGER]
 STOCK_ROLES = [STOCK_CLERK, MANAGER]
-EQUIPMENT_ROLES = [TECHNICIAN, MANAGER]
+EQUIPMENT_ROLES = [MANAGER]
 
 
 def menu_for(role: str) -> list[tuple[str, str]]:
@@ -149,7 +149,7 @@ def current_user(request: Request) -> dict | None:
         return None
     with DB.session() as s:
         user = s.get(User, data["id"])
-        if not user or not user.active:
+        if not user or not user.active or user.role not in ROLES:
             request.session.clear()
             return None
         return {"id": user.id, "username": user.username, "full_name": user.full_name, "role": user.role}
@@ -259,7 +259,8 @@ def login_page(request: Request, next: str = "/"):
 def login(request: Request, username: str = Form(""), password: str = Form(""), next: str = Form("/")):
     with DB.session() as s:
         user = s.exec(select(User).where(User.username == username.strip())).first()
-        if not user or not user.active or not check_password(password, user.password_hash):
+        if (not user or not user.active or user.role not in ROLES
+                or not check_password(password, user.password_hash)):
             return render(request, "login.html", {"next": next, "error": "Wrong username or password"}, status=401)
         request.session.clear()
         request.session["user"] = {"id": user.id}
@@ -277,15 +278,13 @@ def logout(request: Request):
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request, status: str = "", problems: str = "OPEN"):
-    """Each role's home. The Cashier, Stock Clerk, and Technician get their whole area here."""
+    """Each role's home. The Cashier and Stock Clerk get their whole area here."""
     user = need(request)
     role = user["role"]
     if role == CASHIER:
         return render(request, "sales.html", sales_context(request, user))
     if role == STOCK_CLERK:
         return render(request, "stock.html", stock_context(user, problems))
-    if role == TECHNICIAN:
-        return render(request, "equipment.html", equipment_context(user))
     return render(request, "overview.html", overview_context(user))
 
 

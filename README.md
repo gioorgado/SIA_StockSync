@@ -12,7 +12,7 @@ A complete, basic retail system for one small store. Staff use one web **Portal*
 
 Two chains run automatically:
 1. **Sell-to-Replenish:** a sale lowers stock (exactly once). Low stock creates a purchase order, which is emailed to the supplier. Recording the delivery closes the order.
-2. **Monitor-to-Maintain:** device readings get a risk score. A HIGH score opens an alert and emails the technician. The technician acknowledges it and records maintenance, which closes the alert.
+2. **Monitor-to-Maintain:** device readings get a risk score. A HIGH score opens an alert and emails the maintenance contact. The Manager acknowledges it and records maintenance, which closes the alert.
 
 If one service stops, the others keep working (checkout included), and everything catches up when it comes back.
 
@@ -42,14 +42,13 @@ Emails: with `SMTP_HOST` empty in `.env`, emails are printed to the console inst
 
 ## Log in
 
-`seed.py` creates one account per role, each with the password set in `.env`. The local dev `.env` uses **`12345678`** for all four; change it before anyone else uses the system. Each person has **one account for the whole system**.
+`seed.py` creates one account per role, each with the password set in `.env`. The local dev `.env` uses **`12345678`** for all three; change it before anyone else uses the system. Each person has **one account for the whole system**.
 
 | Username | Role | What they see |
 |---|---|---|
 | `manager` | Manager (owner) | Menu: Dashboard (overview), Sales, Stock, Purchasing, Equipment, Admin |
 | `cashier` | Cashier | Dashboard = checkout and own recent sales |
 | `clerk` | Stock Clerk | Dashboard = stock problems and stock levels |
-| `technician` | Technician | Dashboard = device risk cards, alerts, register a device |
 
 ## Demo
 
@@ -67,7 +66,7 @@ Emails: with `SMTP_HOST` empty in `.env`, emails are printed to the console inst
 
 **Chain 2: Monitor-to-Maintain**
 1. Run the simulator (`python telemetry/agent.py --simulate`, or `run_all.py --simulate`).
-2. Log in as `technician` (the Dashboard refreshes every 10 seconds). `EQ-POS-01` stays **Low risk**. `EQ-PRN-01` is **High risk** (printer errors), and one alert email goes out. `EQ-POS-02` slowly goes Low → Medium ("Inspection recommended", at about reading 11) → High (at about reading 21). Open it to see its score-trend chart.
+2. Log in as `manager` and open **Equipment** (the page refreshes every 10 seconds). `EQ-POS-01` stays **Low risk**. `EQ-PRN-01` is **High risk** (printer errors), and one alert email goes out. `EQ-POS-02` slowly goes Low → Medium ("Inspection recommended", at about reading 11) → High (at about reading 21). Open it to see its score-trend chart.
 3. Click **Acknowledge** on the printer, then open it and **Record maintenance**. The alert is **Resolved**, and its history starts fresh.
 
 ## Tests
